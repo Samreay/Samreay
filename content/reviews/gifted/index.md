@@ -16,8 +16,6 @@ search_terms: "First Steps Learning to Leap"
 sentence: "Sebastian starts figuring out his new world's magic before he can walk."
 ---
 
-*I caught up on Royal Road and signed up for full access on Patreon, which I very rarely do. It's an A for now. I could see it making S tier once a few more books are out.*
-
 ## Blurb
 
 Sebastian remembers dying. In his new life, he has fragments of his old memories, a power he took from a demon, and a hidden system he starts testing before he can walk. He grows up at a remote mountain outpost under the care of a disgraced mage and his daughter. As he figures out what his abilities can do, he has to decide how much to show the people raising him. The thing he took his power from is still out there.
