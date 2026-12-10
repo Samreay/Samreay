@@ -503,7 +503,14 @@ export const flowchart: FlowchartData = {
       id: 'd_theme',
       prompt: 'Theme?',
       description:
-        "The reader is in the cultivation crafting/trading branch and craves more edge. What is the book's dark theme — gratuitous violence, a new beginning, or necromancy?",
+        'The reader wants a darker LitRPG. Are they looking for gratuitous violence or necromancy?',
+    },
+    {
+      id: 'd_necromancy',
+      prompt: 'What are you raising the dead for?',
+      description:
+        'The reader wants necromancy in a LitRPG. Do they want to follow a fugitive building an undead army from scratch, or an established necromancer trying to end death for everyone?',
+      color: 'purple',
     },
     {
       id: 'd_time_loops_or_crunch',
@@ -737,6 +744,7 @@ export const flowchart: FlowchartData = {
     { id: 'b_blue_star_enterprises', reviewId: 'blue_star_enterprises' },
     { id: 'b_bobiverse', reviewId: 'bobiverse' },
     { id: 'b_bog_standard', reviewId: 'bog_standard_isekai' },
+    { id: 'b_book_of_the_dead', reviewId: 'book_of_the_dead' },
     { id: 'b_brightest_shadow', reviewId: 'brightest_shadow' },
     { id: 'b_calamitous_bob', reviewId: 'calamitous_bob' },
     { id: 'b_casteless', reviewId: 'casteless' },
@@ -1098,10 +1106,24 @@ export const flowchart: FlowchartData = {
       color: 'red',
     },
     {
-      id: 'e_d_theme_b_never_die_twice',
+      id: 'e_d_theme_d_necromancy',
       source: 'd_theme',
-      target: 'b_never_die_twice',
+      target: 'd_necromancy',
       label: 'Necromancy',
+      color: 'purple',
+    },
+    {
+      id: 'e_d_necromancy_b_book_of_the_dead',
+      source: 'd_necromancy',
+      target: 'b_book_of_the_dead',
+      label: 'Build an army from scratch',
+      color: 'violet',
+    },
+    {
+      id: 'e_d_necromancy_b_never_die_twice',
+      source: 'd_necromancy',
+      target: 'b_never_die_twice',
+      label: 'Make death optional',
       color: 'purple',
     },
     {
