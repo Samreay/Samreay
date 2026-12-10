@@ -182,9 +182,9 @@ export const flowchart: FlowchartData = {
     },
     {
       id: 'd_acredited_right',
-      prompt: 'Accredited, right?',
+      prompt: 'Like, tax fraud?',
       description:
-        'The reader wants a teacher protagonist. What kind of teacher is the MC — a child prodigy, a fraud, or a scientist?',
+        'How does the protagonist exploit their advantages? Through reincarnation, reincarnation plus demonic power, a teaching position, or scientific knowledge?',
     },
     {
       id: 'd_deliver_pain_via_weapons_or_ma',
@@ -251,9 +251,9 @@ export const flowchart: FlowchartData = {
     },
     {
       id: 'd_thank_god_youre_a',
-      prompt: "Thank god you're a...",
+      prompt: "Thank god, you're...",
       description:
-        "The reader wants combat-adjacent science-exploit content. What is the protagonist's role — farmer, dungeon-explorer, or teacher?",
+        'The reader wants a combat-adjacent LitRPG. Is the protagonist a farmer, a dungeon, or someone exploiting the system?',
     },
     {
       id: 'd_chill_sprinkle',
@@ -777,6 +777,7 @@ export const flowchart: FlowchartData = {
     { id: 'b_ghost_truthseeker', reviewId: 'ghost_of_the_truthseeker' },
     { id: 'b_hell_difficulty_tutorial', reviewId: 'hell_difficulty_tutorial' },
     { id: 'b_gift_of_loot', reviewId: 'gift_of_loot' },
+    { id: 'b_gifted', reviewId: 'gifted' },
     { id: 'b_godclads', reviewId: 'godclads' },
     { id: 'b_guild_mage', reviewId: 'guild_mage' },
     { id: 'b_heretical_fishing', reviewId: 'heretical_fishing' },
@@ -2600,42 +2601,49 @@ export const flowchart: FlowchartData = {
       id: 'e_d_thank_god_youre_a_b_reincarnated_farmer',
       source: 'd_thank_god_youre_a',
       target: 'b_reincarnated_farmer',
-      label: 'Farmer',
+      label: 'A farmer',
       color: 'emerald',
     },
     {
       id: 'e_d_thank_god_youre_a_d_dungeons_id_love_to',
       source: 'd_thank_god_youre_a',
       target: 'd_dungeons_id_love_to',
-      label: 'Dungeon',
+      label: 'A dungeon',
       color: 'green',
     },
     {
       id: 'e_d_thank_god_youre_a_d_acredited_right',
       source: 'd_thank_god_youre_a',
       target: 'd_acredited_right',
-      label: 'Teacher',
+      label: 'Abusing the system',
       color: 'yellow',
     },
     {
       id: 'e_d_acredited_right_b_elydes',
       source: 'd_acredited_right',
       target: 'b_elydes',
-      label: "No, I'm 3 years old.",
+      label: 'Abusing my reincarnation.',
       color: 'violet',
+    },
+    {
+      id: 'e_d_acredited_right_b_gifted',
+      source: 'd_acredited_right',
+      target: 'b_gifted',
+      label: 'Abusing my reincarnation and eating demons',
+      color: 'teal',
     },
     {
       id: 'e_d_acredited_right_b_runebound_professor',
       source: 'd_acredited_right',
       target: 'b_runebound_professor',
-      label: 'Literally a fraud',
+      label: "Abusing my teaching position. I'm a fraud.",
       color: 'red',
     },
     {
       id: 'e_d_acredited_right_b_antimage',
       source: 'd_acredited_right',
       target: 'b_antimage',
-      label: 'Actually a scientist',
+      label: 'Abusing scientific knowledge',
       color: 'orange',
     },
     {
