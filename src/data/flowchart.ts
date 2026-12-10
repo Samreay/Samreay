@@ -17,7 +17,7 @@ export interface DecisionNode {
    *  Phrase it as a yes/no or multiple-choice question whose answers map
    *  directly to the outgoing edges of this node. */
   description?: string;
-  /** Pick a colour from the Tailwind 500 palette for the node's border
+  /** Pick a colour from the flowchart palette for the node's border
    *  and background tint. Omit for the default `'gray'`. */
   color?: PaletteColor;
   /** Layout escape hatch — if set, dagre's computed position is ignored and
@@ -40,13 +40,7 @@ export interface BookNode {
   pinned?: { x: number; y: number };
 }
 
-/**
- * Named palette colours used for both edges and decision-node accents.
- * Each maps to a Tailwind 500-shade hex in `EDGE_PALETTE` inside
- * `flowchart-layout.ts`. Add new entries by editing both this union and
- * that map — the two are intentionally kept in lockstep so a typo here
- * fails type-checking instead of silently falling back to the default.
- */
+/** Color names shared by edges and decision accents in `flowchart-palette.ts`. */
 export type PaletteColor =
   | 'red'
   | 'orange'
@@ -58,6 +52,7 @@ export type PaletteColor =
   | 'teal'
   | 'cyan'
   | 'sky'
+  | 'light-blue'
   | 'blue'
   | 'indigo'
   | 'violet'
@@ -83,7 +78,7 @@ export interface FlowchartEdge {
   target: string;
   /** Answer text that labels the edge ("I will survive", etc.). */
   label?: string;
-  /** Pick a colour from the Tailwind 500 palette. Omit for the default
+  /** Pick a colour from the flowchart palette. Omit for the default
    *  accent green. */
   color?: PaletteColor;
   /** Override the path style for this single edge. Falls back to
@@ -1117,7 +1112,7 @@ export const flowchart: FlowchartData = {
       source: 'd_necromancy',
       target: 'b_book_of_the_dead',
       label: 'Build an army from scratch',
-      color: 'violet',
+      color: 'light-blue',
     },
     {
       id: 'e_d_necromancy_b_never_die_twice',

@@ -41,7 +41,7 @@ Quick recap:
   let dagre place everything except the START anchor.
 
 The PaletteColor union is one of red, orange, amber, yellow, lime, green,
-emerald, teal, cyan, sky, blue, indigo, violet, purple, fuchsia, pink, rose,
+emerald, teal, cyan, sky, light-blue, blue, indigo, violet, purple, fuchsia, pink, rose,
 gray. Pick the closest to what you see in the image; gray = neutral.
 
 ## Workflow

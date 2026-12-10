@@ -22,7 +22,7 @@ keep them around so the next agent can re-zoom without re-detecting.
 |-----------|----------|-----------------------------|---------------------------------------------------------------------------------------------|
 | `id`      | yes      | string                      | `d_<slug>`. Unique across decisions+books.                                                  |
 | `prompt`  | yes      | string                      | Headline question shown inside the node.                                                    |
-| `color`   | no       | PaletteColor                | Tailwind 500-shade name. Omit for default gray.                                             |
+| `color`   | no       | PaletteColor                | Flowchart palette name. Omit for default gray.                                              |
 | `pinned`  | no       | `{ x: number, y: number }`  | Top-left in original-image px. Use only on the START anchor (`{ x: 0, y: 0 }`).             |
 | `src_bbox`| ignored  | `[x0,y0,x1,y1]`             | Optional sidecar; preserved for re-zoom.                                                    |
 
@@ -51,7 +51,7 @@ keep them around so the next agent can re-zoom without re-detecting.
 ```ts
 type PaletteColor =
   | 'red' | 'orange' | 'amber' | 'yellow' | 'lime' | 'green' | 'emerald'
-  | 'teal' | 'cyan' | 'sky' | 'blue' | 'indigo' | 'violet' | 'purple'
+  | 'teal' | 'cyan' | 'sky' | 'light-blue' | 'blue' | 'indigo' | 'violet' | 'purple'
   | 'fuchsia' | 'pink' | 'rose' | 'gray';
 
 type EdgeType = 'bezier' | 'simplebezier' | 'smoothstep' | 'step' | 'straight';

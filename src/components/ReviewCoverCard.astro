@@ -20,9 +20,12 @@ import CoverImage from './CoverImage.astro';
 
 interface Props {
   entry: CollectionEntry<'reviews'>;
+  href?: string;
+  linkLabel?: string;
+  sizes?: string;
 }
 
-const { entry } = Astro.props;
+const { entry, href, linkLabel, sizes = '(max-width: 767px) min(100vw, 378px), 320px' } = Astro.props;
 const r = entry.data.review;
 const title = entry.data.short_title ?? entry.data.name;
 ---
@@ -30,8 +33,8 @@ const title = entry.data.short_title ?? entry.data.name;
   <div class="card_translator">
     <a
       class="card_rotator small_rot card_layer block"
-      href={`/reviews/${entry.id}/`}
-      aria-label={title}
+      href={href ?? `/reviews/${entry.id}/`}
+      aria-label={linkLabel ?? title}
     >
       <div class="card_layer">
         <article class={`review-${r}`}>
@@ -42,7 +45,7 @@ const title = entry.data.short_title ?? entry.data.name;
                   entry={entry}
                   width={500}
                   height={800}
-                  sizes="(max-width: 767px) min(100vw, 378px), 320px"
+                  sizes={sizes}
                   fit="cover"
                   class="block w-full h-full object-cover rounded-xl"
                   alt={title}

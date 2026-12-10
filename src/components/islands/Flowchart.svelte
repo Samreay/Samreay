@@ -10,6 +10,7 @@
   import '@xyflow/svelte/dist/style.css';
   import { setContext, onDestroy, tick } from 'svelte';
 
+  import ReviewCard from '../ReviewCard.svelte';
   import BookNode from './flowchart/BookNode.svelte';
   import DecisionNode from './flowchart/DecisionNode.svelte';
   import QuizNavigator from './flowchart/QuizNavigator.svelte';
@@ -210,6 +211,10 @@
     _fitMatchesImpl?.(bookIds);
   }
 
+  const initialParams = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search);
+  const initialBookId = initialParams?.get('book');
+  const initialMapBook = initialNodes.find((node) => node.type === 'book' && node.id === initialBookId);
+
   // Known node id set — used to sanitise the ?path= URL parameter.
   const _knownNodeIds = new Set(initialNodes.map((n) => n.id));
 
@@ -259,13 +264,18 @@
     }
   }
 
-  function _updateUrl(path: string[]): void {
+  function _updateUrl(path: string[], bookId?: string): void {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     if (path.length > 0) {
       url.searchParams.set('path', path.join(','));
     } else {
       url.searchParams.delete('path');
+    }
+    if (bookId) {
+      url.searchParams.set('book', bookId);
+    } else {
+      url.searchParams.delete('book');
     }
     history.replaceState(null, '', url.toString());
   }
@@ -290,11 +300,12 @@
   }
 
   function exitQuiz(): void {
+    const bookId = quizCurrentIsBook ? quizCurrentNodeId : undefined;
     quizMode = false;
     quizPanDisabled = false;
     _clearQuizTrail();
     quizPath = [];
-    _updateUrl([]);
+    _updateUrl([], bookId);
     // Restart the pulse wave.
     if (typeof window !== 'undefined') {
       setTimeout(_launchWave, 400);
@@ -334,8 +345,8 @@
   setContext<(nodeId?: string) => void>('enterQuiz', enterQuiz);
 
   // Restore quiz state from ?path= URL on mount.
-  if (typeof window !== 'undefined') {
-    const urlPath = new URL(window.location.href).searchParams.get('path');
+  if (initialParams && !initialMapBook) {
+    const urlPath = initialParams.get('path');
     if (urlPath) {
       const ids = urlPath.split(',').filter((id) => _knownNodeIds.has(id));
       if (ids.length > 0) {
@@ -470,20 +481,24 @@
     return () => window.removeEventListener('keydown', handler);
   });
 
-  // Initial viewport: zoom 1, world origin (0, 0) — where `d_start` is
-  // pinned in `flowchart.ts` — placed at the visual centre of the
-  // canvas. xyflow's `Viewport.x/y` are *translation* offsets in screen
-  // pixels (a node at world (wx, wy) renders at screen (wx*zoom + x,
-  // wy*zoom + y)), so to centre world (0, 0) we set x/y to half the
-  // canvas dimensions. We have to measure the container before
-  // SvelteFlow mounts because `initialViewport` is read once at startup
-  // and never re-read; binding to the parent div's `clientWidth` /
-  // `clientHeight` and gating the SvelteFlow render on a non-zero size
-  // gives us the right values on first paint without a flash of the
-  // wrong translation.
+  // Measure the canvas before SvelteFlow mounts so a direct book link starts
+  // with the card already in view. With no book, center the map on the origin.
   let canvasWidth = $state(0);
   let canvasHeight = $state(0);
   const isMobile = $derived(canvasWidth > 0 && canvasWidth < 768);
+  const initialViewport = $derived.by(() => {
+    const x = canvasWidth / 2;
+    const y = canvasHeight / 2;
+    if (!initialMapBook) return { x, y, zoom: 0.3 };
+
+    const { position, width = 520, height = 400 } = initialMapBook;
+    const zoom = Math.min(isMobile ? 0.65 : 0.85, canvasWidth / (width + 48), canvasHeight / (height + 96));
+    return {
+      x: x - (position.x + width / 2) * zoom,
+      y: y - (position.y + height / 2) * zoom,
+      zoom,
+    };
+  });
 
   // ── Dev-only authoring state ─────────────────────────────────────────
   // Everything below this line that touches `savedPositions`,
@@ -800,7 +815,7 @@
       {edgeTypes}
       onlyRenderVisibleElements={!isDev}
       colorMode="dark"
-      initialViewport={{ x: canvasWidth / 2, y: canvasHeight / 2, zoom: 0.3 }}
+      {initialViewport}
       proOptions={{ hideAttribution: true }}
       minZoom={isMobile ? 0.12 : 0.05}
       maxZoom={2}
@@ -932,13 +947,20 @@
       <div class="quiz-result__card">
         <p class="quiz-result__label">Your next read is...</p>
         <div class="quiz-result__book">
-          <img
-            class="quiz-result__cover"
-            src={quizBookData.cover.src}
-            width={quizBookData.cover.width}
-            height={quizBookData.cover.height}
-            alt={quizBookData.title}
-          />
+          <div class="quiz-result__cover">
+            <ReviewCard
+              layout="cover"
+              linkLabel={`Read the ${quizBookData.title} review`}
+              post={{
+                name: quizBookData.title,
+                link: quizBookData.link,
+                review: quizBookData.tier,
+                img: quizBookData.cover.src,
+                sentence: quizBookData.sentence,
+                tags: quizBookData.tags,
+              }}
+            />
+          </div>
           <div class="quiz-result__info">
             <h2 class="quiz-result__title">{quizBookData.title}</h2>
             <p class="quiz-result__sentence">{quizBookData.sentence}</p>

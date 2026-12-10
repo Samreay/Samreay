@@ -4,6 +4,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import CoverImage from '../../components/CoverImage.astro';
 import NewsletterForm from '../../components/NewsletterForm.astro';
 import ReviewCoverCard from '../../components/ReviewCoverCard.astro';
+import ReviewFlowchartBranch from '../../components/ReviewFlowchartBranch.astro';
 import { getSimilarReviews } from '../../lib/content';
 
 export async function getStaticPaths() {
@@ -31,6 +32,7 @@ const RATING_TEXT = {
   F: 'Significant issues, did not finish.',
 } as const;
 const ratingText = RATING_TEXT[r];
+const reviewLinkClass = `no-under btn-sm text-white bg-${r}-700 hover:bg-${r}-600 mt-2 mr-4`;
 
 const titleCase = (s: string) => s.replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -76,7 +78,7 @@ const reviewMarkdown =
               <div class="text-base">
                 {Object.entries(entry.data.links).map(([name, link]) => (
                   <a
-                    class={`no-under btn-sm text-white bg-${r}-700 hover:bg-${r}-600 mt-2 mr-4`}
+                    class={reviewLinkClass}
                     href={link}
                   >
                     <span>{titleCase(name)}</span>
@@ -89,6 +91,26 @@ const reviewMarkdown =
                     </svg>
                   </a>
                 ))}
+                <a
+                  class={reviewLinkClass}
+                  href="/reviews/flowchart/"
+                >
+                  <svg
+                    aria-hidden="true"
+                    class="w-4 h-4 shrink-0 mr-2"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.25"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M5 8h2V4h4M7 8v4h4" />
+                    <rect x="1" y="6" width="4" height="4" rx=".5" />
+                    <rect x="11" y="2" width="4" height="4" rx=".5" />
+                    <rect x="11" y="10" width="4" height="4" rx=".5" />
+                  </svg>
+                  <span>Flowchart</span>
+                </a>
               </div>
             </div>
           </div>
@@ -96,12 +118,10 @@ const reviewMarkdown =
       </article>
     </div>
     <div class="max-w-xl2 mx-auto"><Content /></div>
-    <div class="mt-20">
-      <p class="text-center"><a href="/reviews/">Return to review index.</a></p>
-    </div>
+    <ReviewFlowchartBranch entry={entry} allEntries={allEntries} />
     {similarReviews.length > 0 && (
       <div class="mt-20">
-        <h2 class="text-2xl font-bold text-center mb-8">Books with similar tags:</h2>
+        <h2 class="text-2xl font-bold text-center mb-8">Books with similar tags</h2>
         <p class="text-center">(It's literally just tag overlap, nothing that works very well.)</p>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto">
           {similarReviews.map((similar) => (

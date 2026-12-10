@@ -1,3 +1,5 @@
+@import './flowchart-appearance.css';
+
 /* Page + node styles for /reviews/flowchart/. Imported from the .astro
    page rather than from main.css so unrelated routes don't pay for these
    rules.
@@ -8,7 +10,7 @@
    per-page CSS and the island's bundled `@xyflow/svelte/dist/style.css`
    doesn't matter — specificity beats source order.
 
-   Per-edge colours live in `src/lib/flowchart-layout.ts` (`EDGE_PALETTE`)
+   Per-edge colours live in `src/lib/flowchart-palette.ts` (`EDGE_PALETTE`)
    and reach the DOM via inline `style` / `labelStyle` strings on each
    edge, because xyflow portals the label out of the edge element and
    any CSS-variable cascade scoped to `.svelte-flow__edge` would silently
@@ -99,24 +101,6 @@
     stroke-width: 3;
   }
 
-  /* Edge labels are HTML divs (class `.svelte-flow__edge-label`), *not*
-     SVG text — smoothstep edges render via the EdgeLabelRenderer portal
-     outside `.svelte-flow__edge` (which is why colour cascade fails
-     here and per-edge `labelStyle` is the only reliable hook). This
-     rule supplies typography + the default-green fallback; per-edge
-     `labelStyle` overrides `background` and `color`. */
-  .svelte-flow__edge-label {
-    font-size: 1.2rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
-    text-shadow: 0 0px 3px rgba(0, 0, 0, 1);
-    color: #ecfdf5; /* emerald-50, matches default stroke. */
-    background: var(--edge-stroke);
-    border-radius: 0.4rem;
-    padding: 0.3rem 0.8rem;
-    box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.5);
-  }
-
   /* Hide the handle dots entirely. We disable `nodesConnectable` on the
      SvelteFlow component, which removes the interaction; this CSS
      removes the visual marker too. Edges still render at the configured
@@ -154,15 +138,6 @@
 .decision-node {
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 0.85rem 1.25rem;
-  background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
-  border: 2px solid var(--edge-stroke);
-  border-radius: 0.75rem;
-  box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.6);
 }
 
 /* Authoring opt-in for visual anchors like the "Start Here!" entry
@@ -176,14 +151,6 @@
   border-width: 3px;
   border-radius: 1.25rem;
   box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
-}
-
-.decision-node__prompt {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #f3f4f6;
-  line-height: 1.25;
 }
 
 .decision-node--large .decision-node__prompt {
@@ -470,7 +437,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 5, 10, 0.82);
+  background: color-mix(in srgb, var(--color-gray-900) 82%, transparent);
   backdrop-filter: blur(8px);
   padding: 1rem;
   animation: quizResultFadeIn 0.45s ease-out forwards;
@@ -483,8 +450,8 @@
 }
 
 .quiz-result__card {
-  background: #111827;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--color-gray-800);
+  border: 1px solid var(--color-gray-700);
   border-radius: 1.25rem;
   padding: 1.75rem;
   max-width: 620px;
@@ -512,11 +479,13 @@
 
 .quiz-result__cover {
   width: 100px;
-  height: 160px;
-  object-fit: cover;
-  border-radius: 0.5rem;
   flex-shrink: 0;
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.6);
+  --card-resting-shadow: 0 8px 24px -6px rgb(0 0 0 / 60%);
+}
+
+.quiz-result__cover .bg2 .bg-inner {
+  border-radius: calc(var(--radius) - var(--review-border-width));
+  overflow: hidden;
 }
 
 .quiz-result__info {
@@ -536,14 +505,14 @@
   margin: 0;
   font-size: 1.35rem;
   font-weight: 700;
-  color: #f9fafb;
+  color: var(--color-gray-100);
   line-height: 1.2;
 }
 
 .quiz-result__sentence {
   margin: 0;
   font-size: 0.95rem;
-  color: #9ca3af;
+  color: var(--color-gray-300);
   line-height: 1.5;
 }
 
@@ -597,8 +566,8 @@
 
 .quiz-result__btn--back {
   background: transparent;
-  color: rgba(255, 255, 255, 0.6);
-  border-color: rgba(255, 255, 255, 0.15);
+  color: var(--color-gray-300);
+  border-color: var(--color-gray-600);
 }
 .quiz-result__btn--back:hover {
   color: #f3f4f6;
@@ -607,9 +576,9 @@
 }
 
 .quiz-result__btn--secondary {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f3f4f6;
-  border-color: rgba(255, 255, 255, 0.15);
+  background: var(--color-gray-700);
+  color: var(--color-gray-100);
+  border-color: var(--color-gray-600);
 }
 .quiz-result__btn--secondary:hover {
   background: rgba(255, 255, 255, 0.14);
@@ -618,7 +587,7 @@
 
 .quiz-result__btn--ghost {
   background: transparent;
-  color: #9ca3af;
+  color: var(--color-gray-300);
   border-color: transparent;
 }
 .quiz-result__btn--ghost:hover {
@@ -626,15 +595,15 @@
 }
 
 .quiz-result__share {
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid var(--color-gray-700);
   padding-top: 0.75rem;
 }
 
 .quiz-result__share-btn {
   appearance: none;
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #6b7280;
+  border: 1px solid var(--color-gray-600);
+  color: var(--color-gray-400);
   border-radius: 0.375rem;
   padding: 0.35rem 0.85rem;
   font-size: 0.8rem;
@@ -713,7 +682,6 @@
 
   .quiz-result__cover {
     width: 72px;
-    height: 115px;
   }
 
   .quiz-result__title {

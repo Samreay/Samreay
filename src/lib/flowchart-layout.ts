@@ -24,6 +24,7 @@ import type { CollectionEntry } from 'astro:content';
 import type { Node, Edge } from '@xyflow/svelte';
 import { MarkerType } from '@xyflow/svelte';
 import { resolveCover } from './covers';
+import { EDGE_PALETTE, edgeLabelStyle } from './flowchart-palette';
 import type {
   FlowchartData,
   DecisionNode,
@@ -232,37 +233,6 @@ async function computeGraphvizLayout(
   const plain = gv.neato(dotSrc, 'plain');
   return parsePlainOutput(plain, sizes);
 }
-
-// Tailwind palette pairs: `line` is the 500-shade used for the path
-// stroke and the label background; `text` is the brightest 50-shade
-// used for the label text. Kept here (not in SCSS) because the values
-// have to ship to two places — the SVG path's `stroke` AND the HTML
-// label's `background` — and the label is portalled out of the edge
-// element by xyflow's `EdgeLabelRenderer`, which breaks any CSS-
-// custom-property cascade scoped to `.svelte-flow__edge`. Inline
-// `style` / `labelStyle` is the only reliable way to keep both ends
-// in lockstep without writing 18 colour pairs of duplicate CSS.
-const EDGE_PALETTE: Record<PaletteColor | 'default', { line: string; text: string }> = {
-  red:     { line: '#dc2626', text: '#fef2f2' },
-  orange:  { line: '#ea580c', text: '#fff7ed' },
-  amber:   { line: '#d97706', text: '#fffbeb' },
-  yellow:  { line: '#ca8a04', text: '#fefce8' },
-  lime:    { line: '#65a30d', text: '#f7fee7' },
-  green:   { line: '#16a34a', text: '#f0fdf4' },
-  emerald: { line: '#059669', text: '#ecfdf5' },
-  teal:    { line: '#0d9488', text: '#f0fdfa' },
-  cyan:    { line: '#0891b2', text: '#ecfeff' },
-  sky:     { line: '#0284c7', text: '#f0f9ff' },
-  blue:    { line: '#2563eb', text: '#eff6ff' },
-  indigo:  { line: '#4f46e5', text: '#eef2ff' },
-  violet:  { line: '#7c3aed', text: '#f5f3ff' },
-  purple:  { line: '#9333ea', text: '#faf5ff' },
-  fuchsia: { line: '#c026d3', text: '#fdf4ff' },
-  pink:    { line: '#db2777', text: '#fdf2f8' },
-  gray:    { line: '#4b5563', text: '#f9fafb' },
-  // Default = main-600 (the SRH accent green).
-  default: { line: '#059669', text: '#ecfdf5' },
-};
 
 /** Representative single-hex colour for each review tier, sampled from
  *  the mid-point of its `--grad-*` gradient in `styling.css`. Used as
@@ -855,11 +825,8 @@ export async function getLayoutedElements(
         type: MarkerType.ArrowClosed,
         color: palette.line,
       },
-      // `labelStyle` reaches the portalled HTML `<div>` rendered by
-      // `EdgeLabelRenderer` — we set the solid 500-shade background
-      // and the brightest-shade hue tint for the text in the same
-      // string so the two sides of the colour pair can never drift.
-      labelStyle: `background: ${palette.line}; color: ${palette.text};`,
+      // The label portal needs its own color variables because it sits outside the SVG edge.
+      labelStyle: edgeLabelStyle(palette),
       data: {
         color: e.color,
         lineColor: palette.line,

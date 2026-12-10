@@ -1,0 +1,38 @@
+.decision-node {
+  --decision-accent: var(--edge-stroke, #4b5563);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.85rem 1.25rem;
+  border: 2px solid var(--decision-accent);
+  border-radius: 0.75rem;
+  background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--decision-accent) 13.33%, transparent),
+      color-mix(in srgb, var(--decision-accent) 3.92%, transparent)
+    ),
+    linear-gradient(135deg, #1f2937, #111827);
+  box-shadow: 0 6px 20px -8px rgb(0 0 0 / 60%);
+}
+
+.decision-node__prompt {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #f3f4f6;
+  line-height: 1.25;
+}
+
+.flowchart-page .svelte-flow__edge-label,
+.flowchart-edge-label {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 3px var(--edge-caption-shadow, #000);
+  color: var(--edge-caption, #ecfdf5);
+  background: var(--edge-color, var(--edge-stroke));
+  border-radius: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  box-shadow: 0 2px 6px -2px rgb(0 0 0 / 50%);
+}

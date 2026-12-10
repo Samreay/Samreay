@@ -15,7 +15,7 @@
  *   3. With `--fix`, runs a greedy edge re-coloring pass: for each
  *      conflict, leave the first edge alone and pick a fresh colour for
  *      every subsequent one from the palette mirrored from
- *      `EDGE_PALETTE` in `src/lib/flowchart-layout.ts`. Re-runs until
+ *      `EDGE_PALETTE` in `src/lib/flowchart-palette.ts`. Re-runs until
  *      no conflicts remain (always converges because we never introduce
  *      a new conflict — the picked colour is by construction unused at
  *      both endpoints).
@@ -34,7 +34,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 // Mirrors the named keys of `EDGE_PALETTE` in
-// `src/lib/flowchart-layout.ts`. Order is the preference order the
+// `src/lib/flowchart-palette.ts`. Order is the preference order the
 // greedy fixer walks when it needs a free colour — earlier entries are
 // tried first, so this is also the implicit "default new colour" rank.
 const PALETTE = [
@@ -55,6 +55,7 @@ const PALETTE = [
   'fuchsia',
   'pink',
   'gray',
+  'light-blue',
 ];
 
 // `default` (no `color` set) resolves to the same hex as `emerald` in

@@ -41,6 +41,7 @@ PALETTE_COLORS = {
     "teal",
     "cyan",
     "sky",
+    "light-blue",
     "blue",
     "indigo",
     "violet",

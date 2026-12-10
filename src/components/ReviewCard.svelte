@@ -3,13 +3,17 @@
   import type { Post } from '../lib/types';
 
   type Props = {
-    post: Post;
+    post: Pick<Post, 'name' | 'link' | 'review' | 'img' | 'cover' | 'video' | 'sentence'> & {
+      abslink?: string;
+      tags: readonly string[];
+    };
     layout: 'wide' | 'cover' | 'tier';
+    linkLabel?: string;
     isBookmarked?: boolean;
     onToggleBookmark?: (slug: string) => void;
   };
 
-  let { post, layout, isBookmarked = false, onToggleBookmark }: Props = $props();
+  let { post, layout, linkLabel, isBookmarked = false, onToggleBookmark }: Props = $props();
 
   // Explicit sizes avoid auto sizing a newly mounted card before its grid
   // has laid out, which can request the largest candidate during transitions.
@@ -130,7 +134,7 @@
     e.preventDefault();
     e.stopPropagation();
     if (onToggleBookmark) {
-      onToggleBookmark(slugFromAbslink(post.abslink));
+      onToggleBookmark(slugFromAbslink(post.abslink ?? post.link));
     }
   }
 </script>
@@ -140,6 +144,7 @@
     <a
       class="card_rotator small_rot card_layer block"
       href={post.link}
+      aria-label={linkLabel}
     >
       <div class="card_layer">
         <article class="review-summary review-{post.review}">

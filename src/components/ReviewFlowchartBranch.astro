@@ -1,0 +1,245 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { flowchart, type DecisionNode, type FlowchartEdge } from '../data/flowchart';
+import { EDGE_PALETTE, edgeLabelStyle } from '../lib/flowchart-palette';
+import ReviewCoverCard from './ReviewCoverCard.astro';
+import '../styles/flowchart-appearance.css';
+
+interface Props {
+  entry: CollectionEntry<'reviews'>;
+  allEntries: CollectionEntry<'reviews'>[];
+}
+
+interface TrailStep {
+  node: DecisionNode;
+  edge?: FlowchartEdge;
+}
+
+function pathFromStart(target: string): FlowchartEdge[] {
+  // Walk backward in breadth-first order so a decision with multiple parents uses a shortest route.
+  const pending: { id: string; path: FlowchartEdge[] }[] = [{ id: target, path: [] }];
+  const visited = new Set([target]);
+  for (const { id, path } of pending) {
+    if (id === 'd_start') return path;
+    for (const edge of flowchart.edges) {
+      if (edge.target !== id || visited.has(edge.source)) continue;
+      visited.add(edge.source);
+      pending.push({ id: edge.source, path: [edge, ...path] });
+    }
+  }
+  return [];
+}
+
+const { entry, allEntries } = Astro.props;
+const book = flowchart.books.find((node) => node.reviewId === entry.id);
+const incoming = book && flowchart.edges.find((edge) => edge.target === book.id);
+const decision = incoming && flowchart.decisions.find((node) => node.id === incoming.source);
+const relatedBooks = decision
+  ? flowchart.edges
+      .filter((edge) => edge.source === decision.id && edge !== incoming)
+      .flatMap((edge) => {
+        const sibling = flowchart.books.find((node) => node.id === edge.target);
+        const review = sibling && allEntries.find((candidate) => candidate.id === sibling.reviewId);
+        return review ? [{ edge, review }] : [];
+      })
+      .slice(0, 2)
+  : [];
+const cards = (incoming ? [{ edge: incoming, review: entry }, ...relatedBooks] : [])
+  .map((card) => ({ ...card, palette: EDGE_PALETTE[card.edge.color ?? 'default'] }));
+
+const route: TrailStep[] = decision ? [
+  ...pathFromStart(decision.id).flatMap((edge) => {
+    const node = flowchart.decisions.find((node) => node.id === edge.source);
+    return node ? [{ node, edge }] : [];
+  }),
+  { node: decision },
+] : [];
+// The gap counts the route's edges from Start Here up to the first visible decision after it.
+const skippedChoices = route.length > 3 ? route.length - 2 : 0;
+const trail = skippedChoices > 0 ? [route[0], ...route.slice(-2)] : route;
+---
+
+{trail[0]?.node.id === 'd_start' && (
+  <section class="branch mt-16 mx-auto text-center" aria-labelledby="review-flowchart-title">
+    <h2 id="review-flowchart-title" class="text-2xl font-bold mb-8">On the flowchart</h2>
+    <div class="branch-map" style={`--choice-count: ${cards.length}`}>
+      {trail.map(({ node, edge }, index) => (
+        <>
+          <a
+            class="decision-node branch-decision no-under"
+            href={`/reviews/flowchart/?path=${encodeURIComponent(node.id)}`}
+            style={`--decision-accent: ${EDGE_PALETTE[node.color ?? 'gray'].line}`}
+          >
+            <span class="decision-node__prompt">{node.prompt}</span>
+          </a>
+          {index === 0 && skippedChoices > 0 ? (
+            <div class="trail-summary">
+              <span>{skippedChoices} choices skipped</span>
+            </div>
+          ) : edge && (
+            <div class="choice-label trail-edge" style={edgeLabelStyle(EDGE_PALETTE[edge.color ?? 'default'])}>
+              {edge.label && <span class="flowchart-edge-label">{edge.label}</span>}
+            </div>
+          )}
+        </>
+      ))}
+      <svg class="connections" viewBox="0 0 300 32" preserveAspectRatio="none" aria-hidden="true">
+        {cards.map(({ palette }, index) => {
+          const target = 300 * (index + 0.5) / cards.length;
+          return <path d={`M150 0 C150 17 ${target} 14 ${target} 32`} stroke={palette.line} />;
+        })}
+      </svg>
+      <ul class="choices" role="list">
+        {cards.map(({ edge, review, palette }) => (
+          <li class="choice" style={edgeLabelStyle(palette)}>
+            <div class="choice-label">
+              {edge.label && <span class="flowchart-edge-label">{edge.label}</span>}
+            </div>
+            <ReviewCoverCard
+              entry={review}
+              href={`/reviews/flowchart/?book=${encodeURIComponent(edge.target)}`}
+              linkLabel={`Find ${review.data.name} on the flowchart`}
+              sizes="(max-width: 480px) 30vw, 144px"
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+)}
+
+<style>
+  .branch {
+    max-inline-size: 31rem;
+  }
+
+  .branch-decision {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    min-block-size: 2.75rem;
+    margin-inline: auto;
+    padding: 0.65rem 1rem;
+    text-decoration: none;
+    transition: box-shadow 150ms ease;
+  }
+
+  .branch-decision .decision-node__prompt {
+    font-size: clamp(1rem, 3vw, 1.125rem);
+  }
+
+  .branch-decision:hover {
+    box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--decision-accent) 45%, transparent);
+  }
+
+  .branch-decision:focus-visible {
+    outline: 2px solid var(--color-gray-100);
+    outline-offset: 3px;
+  }
+
+  .trail-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: var(--color-gray-300);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .trail-summary::before,
+  .trail-summary::after {
+    block-size: 1rem;
+    border-inline-start: 2px dotted var(--color-gray-600);
+    content: '';
+  }
+
+  .trail-summary span {
+    padding: 0.25rem 0.65rem;
+    border: 1px dashed var(--color-gray-600);
+    border-radius: 0.5rem;
+    background: var(--color-gray-900);
+  }
+
+  .connections,
+  .branch .choices {
+    inline-size: 100%;
+    max-inline-size: calc(var(--choice-count) * 10rem);
+    margin: 0 auto;
+  }
+
+  .connections {
+    display: block;
+    block-size: 2rem;
+    fill: none;
+    stroke-width: 1.75;
+  }
+
+  .connections path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .branch .choices {
+    display: grid;
+    grid-template-columns: repeat(var(--choice-count), minmax(0, 1fr));
+    padding: 0;
+    list-style: none;
+  }
+
+  .branch .choice {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+    align-items: end;
+    margin: 0;
+    padding-inline: clamp(0.25rem, 1.25vw, 0.5rem);
+  }
+
+  .choice-label {
+    --arrow-space: 0.85rem;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    align-items: center;
+    min-block-size: var(--arrow-space);
+    padding-block-end: var(--arrow-space);
+  }
+
+  .trail-edge {
+    --edge-gap: 1rem;
+    padding-block-start: var(--edge-gap);
+    background: linear-gradient(var(--edge-color), var(--edge-color)) center top / 1.75px var(--edge-gap) no-repeat;
+  }
+
+  .choice-label .flowchart-edge-label {
+    max-inline-size: 100%;
+    padding: 0.25rem 0.45rem;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .choice-label::before {
+    order: 1;
+    flex: 1;
+    inline-size: 1.75px;
+    min-block-size: calc(var(--edge-gap, 1.1rem) - var(--arrow-space));
+    background: var(--edge-color);
+    content: '';
+  }
+
+  .choice-label::after {
+    position: absolute;
+    inset-block-end: 0.15rem;
+    inline-size: 0.5rem;
+    block-size: calc(var(--arrow-space) - 0.15rem);
+    background: var(--edge-color);
+    clip-path: polygon(39% 0, 61% 0, 61% 61%, 100% 61%, 50% 100%, 0 61%, 39% 61%);
+    content: '';
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .branch-decision {
+      transition: none;
+    }
+  }
+</style>
