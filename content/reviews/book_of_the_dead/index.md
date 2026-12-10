@@ -41,10 +41,3 @@ Which leaves the system. It's your standard style of skills and spells and feats
 It's definitely more of a slow burn, and it takes numerous books before Tyron is able to stop skulking in the shadows and move openly, but the payoff is oh so good when this happens.
 
 Ah, anyway, this is amazing. I love it. Go read it.
-
-### Cons
-
-- Book one takes its time. One listener liked the room it gave a fledgling necromancer, while a book-three reader found the class progression slow until after the first volume. [Audible, book one](https://www.audible.com/pd/Book-of-the-Dead-Awakening-Audiobook/B0C8ZLK13G) · [Lesti's review](https://www.royalroad.com/fiction/47038/book-of-the-dead?review=1847252)
-- The research and inner monologue can drag deeper into the series, especially when Tyron turns over several theories before testing one. [Tifer22's book-five review](https://www.royalroad.com/fiction/47038/book-of-the-dead?review=2514218)
-- Dove's crude jokes wear thin for one book-five reader. Another reader missed the levity once the story got darker. [Jay Cartere's review](https://www.royalroad.com/fiction/47038/book-of-the-dead?review=3211866) · [Fiordhraoi's review](https://www.royalroad.com/fiction/47038/book-of-the-dead?review=3230516)
-- Book five leaves a major payoff hanging until the book-six prelude. [Jay Cartere's review](https://www.royalroad.com/fiction/47038/book-of-the-dead?review=3211866)
