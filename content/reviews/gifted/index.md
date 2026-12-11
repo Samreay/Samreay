@@ -18,7 +18,11 @@ sentence: "Sebastian starts figuring out his new world's magic before he can wal
 
 ## Blurb
 
-Sebastian remembers dying. In his new life, he has fragments of his old memories, a power he took from a demon, and a hidden system he starts testing before he can walk. He grows up at a remote mountain outpost under the care of a disgraced mage and his daughter. As he figures out what his abilities can do, he has to decide how much to show the people raising him. The thing he took his power from is still out there.
+Most people don't remember being born. Sebastian remembers dying first.
+
+Reborn with his memories somewhat intact and a stolen demon's power tangled into his soul, he's given something rarer than any starting class: time. Time to test his limits before he can walk. Time to reverse-engineer a hidden system no one will explain to him. Time to learn exactly how much of himself he can afford to reveal, and to who.
+
+Growing up at a mountain outpost on the edge of nowhere, raised by a disgraced mage and his daughter, Bastian has every reason to keep his Status a secret. But the numbers don't lie, and neither does the thing he absorbed in the womb. Somewhere in the dark, it's still hungry. And it isn't the only thing watching him grow.
 
 ## Thoughts
 

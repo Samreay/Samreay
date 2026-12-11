@@ -18,7 +18,15 @@ sentence: "Tyron wants to hunt monsters like his parents. The system makes him a
 
 ## Blurb
 
-Tyron plans to follow his parents into the Slayers until his Awakening gives him a Class the authorities would rip out of him if they knew he had it. He goes on the run, teaching himself to raise the dead while trying to prove a necromancer can still save lives. [Aethon Books](https://aethonbooks.com/book/awakening-2/)
+A forbidden Class. A dark power. Can Tyron prove he can still be a hero?
+
+With one touch of the Awakening Stone, Tyron receives an outlawed Class and his life changes forever.
+
+His bright and promising future as the scion of two famous, monster-hunting Slayers is promptly torn apart and he must make a decision.
+
+He can allow his Class to be purged from his soul as is required by his society, or can cling to it, abandon all that he knows, and rise from the shadow of his influential parents to prove the world that shunned him wrong.
+
+It's time to show that even with an “evil” Class like Necromancer, Tyron can still do good.
 
 ## Thoughts
 
