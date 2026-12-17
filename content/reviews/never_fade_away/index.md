@@ -8,7 +8,7 @@ review: C
 weight: 34
 name: "Never Fade Away"
 links:
-    space_battles: https://forums.spacebattles.com/threads/never-fade-away-cyberpunk-edgerunners-mass-effect-inspired-inventor-complete.1050460/
+    spacebattles: https://forums.spacebattles.com/threads/never-fade-away-cyberpunk-edgerunners-mass-effect-inspired-inventor-complete.1050460/
 aliases: [/reviews/never_fade_away]
 tags: [finished, litrpg, sci-fi, cyberpunk, fanfic]
 sentence: "L-15, experimental human testbed for the megacorps, escapes his orphanage of hell. He'll need to grow stronger to return and free the other children."

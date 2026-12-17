@@ -7,8 +7,12 @@ const enabled = import.meta.env.PROD;
     <script is:inline define:vars={{ TRACKING_ID }}>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
+      const review = document.querySelector('[data-review-id]');
       gtag('js', new Date());
-      gtag('config', TRACKING_ID, { send_page_view: false });
+      gtag('config', TRACKING_ID, {
+        send_page_view: false,
+        ...(review && { content_group: 'Book review', review_id: review.dataset.reviewId }),
+      });
       gtag('event', 'page_view', {
         send_to: TRACKING_ID,
         page_location: window.location.href.split('#')[0],
@@ -51,6 +55,39 @@ const enabled = import.meta.env.PROD;
       document.addEventListener('DOMContentLoaded', scheduleAnalytics, { once: true, signal: listeners.signal });
       document.addEventListener('astro:hydrate', scheduleAnalytics, { capture: true, signal: listeners.signal });
       scheduleAnalytics();
+
+      if (review) {
+        for (const link of review.querySelectorAll('a[data-book-platform]')) {
+          if (link.origin === location.origin || !/^https?:$/.test(link.protocol)) continue;
+          const trackClick = () => {
+            loadAnalytics();
+            gtag('event', 'review_outbound_click', {
+              send_to: TRACKING_ID,
+              book_platform: link.dataset.bookPlatform,
+              link_position: link.closest('[data-link-position]').dataset.linkPosition,
+              link_domain: link.hostname,
+              link_id: link.id,
+            });
+          };
+          // Start the deferred tag early on intent, without delaying navigation.
+          link.addEventListener('pointerenter', loadAnalytics, { once: true });
+          link.addEventListener('focus', loadAnalytics, { once: true });
+          link.addEventListener('click', trackClick);
+          link.addEventListener('auxclick', (event) => {
+            if (event.button === 1) trackClick();
+          });
+        }
+
+        const end = review.querySelector('[data-link-position="after_review"]');
+        if (end && 'IntersectionObserver' in window) {
+          const observer = new IntersectionObserver((entries) => {
+            if (!entries.some((entry) => entry.isIntersecting)) return;
+            observer.disconnect();
+            gtag('event', 'review_end_view', { send_to: TRACKING_ID });
+          });
+          observer.observe(end);
+        }
+      }
     </script>
   </>
 )}
