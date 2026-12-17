@@ -1,20 +1,28 @@
 ---
-const TRACKING_ID = 'G-GRX6QE03YR';
-const enabled = import.meta.env.PROD;
+const TRACKING_ID = process.env.GA_MEASUREMENT_ID;
+const SITE_ORIGIN = Astro.site?.origin;
+const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
 ---
 {enabled && (
   <>
-    <script is:inline define:vars={{ TRACKING_ID }}>
+    <script is:inline define:vars={{ TRACKING_ID, SITE_ORIGIN }}>
+      // Keep previews and copies of the published HTML out of the production stream.
+      if (window.location.origin !== SITE_ORIGIN) return;
+
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       const review = document.querySelector('[data-review-id]');
-      gtag('js', new Date());
-      gtag('config', TRACKING_ID, {
-        send_page_view: false,
-        ...(review && { content_group: 'Book review', review_id: review.dataset.reviewId }),
-      });
-      gtag('event', 'page_view', {
+      const eventParams = {
         send_to: TRACKING_ID,
+        ...(review && { content_group: 'Book review', review_id: review.dataset.reviewId }),
+      };
+      // The tag can initialise on 'js', before 'config'. Suppress its automatic
+      // page view first and attach review details directly to each manual event.
+      gtag('set', { send_page_view: false });
+      gtag('js', new Date());
+      gtag('config', TRACKING_ID, { send_page_view: false });
+      gtag('event', 'page_view', {
+        ...eventParams,
         page_location: window.location.href.split('#')[0],
         page_title: document.title,
         page_referrer: document.referrer,
@@ -62,7 +70,7 @@ const enabled = import.meta.env.PROD;
           const trackClick = () => {
             loadAnalytics();
             gtag('event', 'review_outbound_click', {
-              send_to: TRACKING_ID,
+              ...eventParams,
               book_platform: link.dataset.bookPlatform,
               link_position: link.closest('[data-link-position]').dataset.linkPosition,
               link_domain: link.hostname,
@@ -83,7 +91,7 @@ const enabled = import.meta.env.PROD;
           const observer = new IntersectionObserver((entries) => {
             if (!entries.some((entry) => entry.isIntersecting)) return;
             observer.disconnect();
-            gtag('event', 'review_end_view', { send_to: TRACKING_ID });
+            gtag('event', 'review_end_view', { ...eventParams });
           });
           observer.observe(end);
         }

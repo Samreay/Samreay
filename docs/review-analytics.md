@@ -1,5 +1,17 @@
 # Review click-through in GA4
 
+## Deployment
+
+The Pages workflow reads the `GA_MEASUREMENT_ID` repository variable on pushes to
+`master`. Set it under **Settings → Secrets and variables → Actions → Variables**.
+After changing it, publish a new build. The ID is visible in published HTML.
+Leave the variable unset on forks to omit analytics. The browser also checks the
+origin against `site` in `astro.config.mjs` before loading the tag.
+
+For a local check, run `GA_MEASUREMENT_ID=G-TEST000000 npm run build` and
+`npm run preview`, then `node scripts/verify-review-links.mjs` in another terminal.
+The test serves local files under the production origin and intercepts third-party requests.
+
 ## What percentage of review visitors click a book link?
 
 In [Explore → Free form](https://support.google.com/analytics/answer/9327972), use a date range starting after deployment.
@@ -9,9 +21,11 @@ In [Explore → Free form](https://support.google.com/analytics/answer/9327972),
 | Rows | Page path and screen class |
 | Columns | Event name |
 | Values | Total users |
+| Filter | Hostname exactly matches `cosmiccoding.com.au` |
 | Filter | Content group exactly matches `Book review` |
 
-Add a second filter on **Event name** using the regular expression `^(page_view|review_outbound_click)$`.
+Filter **Event name** using the regular expression `^(page_view|review_outbound_click)$`.
+Keep the hostname filter for historical reports because other sites have used the old tag.
 
 Divide the **Total users** for `review_outbound_click` by the **Total users** for `page_view` in the same row. For example, 12 people clicking out of 200 visitors gives 6%, even if they clicked 20 times. Use the column totals for the overall percentage. Adding rows can count the same person across multiple reviews.
 

@@ -49,6 +49,19 @@ jobs:
         run: npm run build
         env:
           NODE_ENV: production
+          GA_MEASUREMENT_ID: ${{ github.event_name == 'push' && vars.GA_MEASUREMENT_ID || '' }}
+
+      - name: Verify production analytics before publishing
+        if: github.repository == 'Samreay/Samreay' && github.event_name == 'push'
+        env:
+          GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
+        run: |
+          if [[ ! "$GA_MEASUREMENT_ID" =~ ^G-[A-Z0-9]+$ ]]; then
+            echo "::error::Set a valid GA_MEASUREMENT_ID repository variable."
+            exit 1
+          fi
+          grep -Fq "$GA_MEASUREMENT_ID" dist/index.html
+          grep -Fq "$GA_MEASUREMENT_ID" dist/reviews/index.html
 
       - uses: actions/upload-pages-artifact@v3
         with:

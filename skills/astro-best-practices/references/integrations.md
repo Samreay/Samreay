@@ -97,7 +97,9 @@ For multiple feeds (one per section), create more endpoints (`reviews-rss.xml.js
 
 ## Partytown for Google Analytics
 
-The current site uses GA4 (`G-GRX6QE03YR`). Move it off the main thread:
+The site loads GA4 on idle in `src/components/Analytics.astro`. Keep the measurement ID
+in the `GA_MEASUREMENT_ID` Actions variable and retain the production origin check.
+If moving analytics off the main thread, the Partytown setup looks like this:
 
 ```js
 import partytown from '@astrojs/partytown';

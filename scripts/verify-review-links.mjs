@@ -1,19 +1,26 @@
-// Run against a production build served by npm run preview.
+// Build with GA_MEASUREMENT_ID=G-TEST000000 npm run build, then run npm run preview.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const baseURL = process.env.PREVIEW_URL ?? 'http://localhost:4321';
+const site = 'https://cosmiccoding.com.au';
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ baseURL });
-  // Inspect the queued gtag commands without sending test traffic to Google.
-  await page
-    .context()
-    .route('**/*', (route) =>
-      new URL(route.request().url()).origin === new URL(baseURL).origin
-        ? route.continue()
-        : route.fulfill({ status: 204 })
-    );
+  const page = await browser.newPage({ baseURL: site });
+  // Serve the preview under both origins and stub every third-party request.
+  await page.context().route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === new URL(baseURL).origin) return route.continue();
+    if (url.origin !== site || !['document', 'stylesheet'].includes(route.request().resourceType())) {
+      return route.fulfill({ status: 204 });
+    }
+    const response = await page.request.get(new URL(url.pathname + url.search, baseURL).href);
+    return route.fulfill({ response });
+  });
+
+  await page.goto(new URL('/reviews/book_of_the_dead/', baseURL).href);
+  assert.equal(await page.evaluate(() => window.dataLayer), undefined, 'preview must not track');
+  assert.ok((await page.content()).includes('review_outbound_click'), 'build with GA_MEASUREMENT_ID set');
   const events = (name) =>
     page.evaluate(
       (name) =>
@@ -24,10 +31,12 @@ try {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/reviews/book_of_the_dead/');
-    const config = await page.evaluate(() => window.dataLayer.find(([command]) => command === 'config')[2]);
-    assert.equal(config.content_group, 'Book review');
-    assert.equal(config.review_id, 'book_of_the_dead');
-    assert.equal(config.send_page_view, false);
+    const [defaults, init, config] = await page.evaluate(() => window.dataLayer.slice(0, 3).map((args) => [...args]));
+    assert.deepEqual(defaults, ['set', { send_page_view: false }]);
+    assert.equal(init[0], 'js');
+    const measurementId = config[1];
+    assert.match(measurementId, /^G-[A-Z0-9]+$/);
+    assert.deepEqual(config, ['config', measurementId, { send_page_view: false }]);
     assert.equal((await events('page_view')).length, 1);
     assert.equal((await events('review_end_view')).length, 0);
 
@@ -57,8 +66,14 @@ try {
     await end.getByRole('link', { name: 'Audible' }).press('Enter');
     await summary.scrollIntoViewIfNeeded();
     await end.scrollIntoViewIfNeeded();
-    assert.equal((await events('review_end_view')).length, 1);
+    const endViews = await events('review_end_view');
+    assert.equal(endViews.length, 1);
     const clicks = await events('review_outbound_click');
+    for (const event of [...(await events('page_view')), ...endViews, ...clicks]) {
+      assert.equal(event.send_to, measurementId);
+      assert.equal(event.content_group, 'Book review');
+      assert.equal(event.review_id, 'book_of_the_dead');
+    }
     assert.deepEqual(
       clicks.map((c) => [c.book_platform, c.link_position, c.link_domain]),
       [
@@ -70,9 +85,9 @@ try {
   }
 
   await page.goto('/');
-  const config = await page.evaluate(() => window.dataLayer.find(([command]) => command === 'config')[2]);
-  assert.equal(config.content_group, undefined);
-  assert.equal(config.review_id, undefined);
+  const [home] = await events('page_view');
+  assert.equal(home.content_group, undefined);
+  assert.equal(home.review_id, undefined);
   console.log('Review links and queued GA4 events passed on mobile and desktop.');
 } finally {
   await browser.close();
