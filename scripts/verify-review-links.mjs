@@ -39,6 +39,9 @@ try {
     assert.deepEqual(config, ['config', measurementId, { send_page_view: false }]);
     assert.equal((await events('page_view')).length, 1);
     assert.equal((await events('review_end_view')).length, 0);
+    assert.equal((await events('review_halfway')).length, 0);
+    await page.evaluate(() => document.dispatchEvent(new Event('pointerdown')));
+    assert.equal((await events('review_interaction')).length, 0);
 
     const summary = page.locator('[data-link-position="summary"]');
     const end = page.locator('[data-link-position="after_review"]');
@@ -68,8 +71,12 @@ try {
     await end.scrollIntoViewIfNeeded();
     const endViews = await events('review_end_view');
     assert.equal(endViews.length, 1);
+    const halfway = await events('review_halfway');
+    const interactions = await events('review_interaction');
+    assert.equal(halfway.length, 1);
+    assert.equal(interactions.length, 1);
     const clicks = await events('review_outbound_click');
-    for (const event of [...(await events('page_view')), ...endViews, ...clicks]) {
+    for (const event of [...(await events('page_view')), ...halfway, ...interactions, ...endViews, ...clicks]) {
       assert.equal(event.send_to, measurementId);
       assert.equal(event.content_group, 'Book review');
       assert.equal(event.review_id, 'book_of_the_dead');
@@ -84,7 +91,48 @@ try {
     );
   }
 
+  // Exercise the foreground timer deterministically, including a user who opens a
+  // link in another tab before reaching 15 seconds and then resumes reading.
+  await page.clock.install();
+  await page.goto('/reviews/book_of_the_dead/');
+  const visibility = (hidden) => page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  const click = (id) => page.evaluate((id) => {
+    const link = document.getElementById(id);
+    link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    link.click();
+  }, id);
+  await page.clock.fastForward(6000);
+  await click('review-summary-amazon');
+  await visibility(true);
+  await page.clock.fastForward(60000);
+  assert.equal((await events('review_engaged')).length, 0);
+  assert.equal((await events('review_engaged_click')).length, 0);
+  await visibility(false);
+  await page.clock.fastForward(8000);
+  assert.equal((await events('review_engaged')).length, 0);
+  await page.clock.fastForward(1500);
+  assert.equal((await events('review_engaged')).length, 1);
+  assert.equal((await events('review_engaged_click')).length, 1);
+  await click('review-summary-amazon');
+  await click('review-summary-audible');
+  await visibility(true);
+  await visibility(false);
+  await page.clock.fastForward(30000);
+  assert.equal((await events('review_engaged')).length, 1);
+  assert.equal((await events('review_outbound_click')).length, 3);
+  assert.deepEqual((await events('review_engaged_click')).map((e) => [e.review_id, e.link_id]), [
+    ['book_of_the_dead', 'review-summary-amazon'],
+    ['book_of_the_dead', 'review-summary-audible'],
+  ]);
+
   await page.goto('/');
+  await page.keyboard.press('End');
+  await page.clock.fastForward(20000);
+  assert.equal((await events('review_engaged')).length, 0);
+  assert.equal((await events('review_interaction')).length, 0);
   const [home] = await events('page_view');
   assert.equal(home.content_group, undefined);
   assert.equal(home.review_id, undefined);

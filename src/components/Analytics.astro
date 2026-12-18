@@ -65,17 +65,102 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
       scheduleAnalytics();
 
       if (review) {
+        const emit = (name, params = {}) => gtag('event', name, { ...eventParams, ...params });
+
+        // Capture the first input without sending keys, coordinates or other input data.
+        const input = new AbortController();
+        const onInput = (event) => {
+          if (!event.isTrusted || document.hidden || event.isComposing || event.repeat) return;
+          input.abort();
+          emit('review_interaction');
+        };
+        for (const type of ['pointerdown', 'touchstart', 'wheel', 'keydown']) {
+          document.addEventListener(type, onInput, { capture: true, passive: true, signal: input.signal });
+        }
+
+        // Match engagement to buttons on this page load only, in either order.
+        const clicked = new Map();
+        let remaining = 15000;
+        let started = null;
+        let timer;
+        const clock = new AbortController();
+        const updateClock = (event) => {
+          const now = performance.now();
+          if (started !== null) {
+            clearTimeout(timer);
+            remaining -= now - started;
+            started = null;
+          }
+          if (remaining <= 0) {
+            clock.abort();
+            emit('review_engaged');
+            for (const params of clicked.values()) emit('review_engaged_click', params);
+          } else if (!document.hidden && document.hasFocus() && event?.type !== 'pagehide') {
+            started = now;
+            timer = setTimeout(updateClock, remaining);
+          }
+        };
+        for (const type of ['focus', 'blur', 'pageshow', 'pagehide']) {
+          window.addEventListener(type, updateClock, { signal: clock.signal });
+        }
+        document.addEventListener('visibilitychange', updateClock, { signal: clock.signal });
+        updateClock();
+
+        // Measure the review prose, excluding the cover, flowchart and recommendations.
+        const body = review.querySelector('[data-review-body]');
+        const end = review.querySelector('[data-link-position="after_review"]');
+        const depth = new AbortController();
+        let halfway = false;
+        let endSeen = false;
+        let scheduledDepth = false;
+        const markEnd = () => {
+          if (endSeen) return;
+          endSeen = true;
+          emit('review_end_view');
+        };
+        const checkDepth = () => {
+          scheduledDepth = false;
+          if (document.hidden) return;
+          if (body && !halfway) {
+            const rect = body.getBoundingClientRect();
+            if (rect.height > 0 && rect.top + rect.height / 2 <= innerHeight) {
+              halfway = true;
+              emit('review_halfway');
+            }
+          }
+          if (end && !endSeen) {
+            const rect = end.getBoundingClientRect();
+            if (rect.top < innerHeight && rect.bottom > 0) markEnd();
+          }
+          if ((!body || halfway) && (!end || endSeen)) depth.abort();
+        };
+        const scheduleDepth = () => {
+          if (scheduledDepth) return;
+          scheduledDepth = true;
+          requestAnimationFrame(checkDepth);
+        };
+        for (const type of ['scroll', 'resize', 'load', 'pageshow']) {
+          window.addEventListener(type, scheduleDepth, { passive: true, signal: depth.signal });
+        }
+        document.addEventListener('visibilitychange', scheduleDepth, { signal: depth.signal });
+        scheduleDepth();
+
         for (const link of review.querySelectorAll('a[data-book-platform]')) {
           if (link.origin === location.origin || !/^https?:$/.test(link.protocol)) continue;
           const trackClick = () => {
             loadAnalytics();
-            gtag('event', 'review_outbound_click', {
-              ...eventParams,
+            const params = {
               book_platform: link.dataset.bookPlatform,
               link_position: link.closest('[data-link-position]').dataset.linkPosition,
               link_domain: link.hostname,
               link_id: link.id,
-            });
+            };
+            if (params.link_position === 'after_review') markEnd();
+            emit('review_outbound_click', params);
+            if (!clicked.has(link.id)) {
+              clicked.set(link.id, params);
+              if (remaining <= 0) emit('review_engaged_click', params);
+            }
           };
           // Start the deferred tag early on intent, without delaying navigation.
           link.addEventListener('pointerenter', loadAnalytics, { once: true });
@@ -86,15 +171,6 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
           });
         }
 
-        const end = review.querySelector('[data-link-position="after_review"]');
-        if (end && 'IntersectionObserver' in window) {
-          const observer = new IntersectionObserver((entries) => {
-            if (!entries.some((entry) => entry.isIntersecting)) return;
-            observer.disconnect();
-            gtag('event', 'review_end_view', { ...eventParams });
-          });
-          observer.observe(end);
-        }
       }
     </script>
   </>

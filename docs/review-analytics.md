@@ -42,3 +42,26 @@ The end event fires once per page load when the lower buttons enter the viewport
 Filter a separate table to `review_outbound_click`. Use **Link domain** for the destination or **Link ID** for a specific button, such as `review-summary-amazon` or `review-after_review-royal_road`. Compare **Total users** to **Event count** to see repeat clicks.
 
 For separate breakdowns by platform and placement, register `book_platform` and `link_position` as [event-scoped custom dimensions](https://support.google.com/analytics/answer/14240153) in Admin → Custom definitions. The position is either `summary` or `after_review`. The review slug is also sent as `review_id`. The main percentage uses built-in dimensions and works without these custom definitions.
+
+## Review engagement and traffic quality
+
+Use a date range after the engagement rollout on 18 December 2026. Earlier views have no matching engagement instrumentation. For a free-form exploration retain the review and hostname filters above, and set **Event name** to **matches regex** with this pattern.
+
+```
+^(page_view|review_(interaction|engaged|halfway|end_view|outbound_click|engaged_click))$
+```
+
+Use **Page path and screen class** as rows, **Event name** then **Link ID** as columns, and **Total users** as the value. Set the column limit to 20 and show 250 rows. Export as CSV. A second export without Link ID gives unique clickers across all buttons if people use several. Check that the column limit has not cut off any events. For a narrower table use `^(review_engaged|review_engaged_click)$` to isolate engaged readers.
+
+| Event | Meaning |
+| --- | --- |
+| `review_interaction` | First trusted pointer press, touch, wheel or key press on the page. No input contents are collected. |
+| `review_engaged` | 15 cumulative seconds in a visible, focused tab. |
+| `review_halfway` | The bottom of the visible viewport reached the midpoint of the review prose. |
+| `review_end_view` | The lower book links appeared on screen or a visitor activated one. |
+| `review_outbound_click` | Every tracked outbound button activation, including quick clicks. |
+| `review_engaged_click` | Both a click and 15 seconds of foreground time occurred on the same page load, in either order. Recorded once per button. |
+
+Use `review_engaged_click` users divided by `review_engaged` users for engaged CTR. Never add these events to raw outbound clicks. For completion, divide end-view users by page-view users. For lower button CTR, divide users clicking that lower button by end-view users. Use the grand total for each metric across reviews. People can appear in multiple rows.
+
+For a traffic quality check, remove the event filter from a separate exploration. Compare session source / medium, browser version, screen resolution and city with sessions, engaged sessions, views and average engagement time per session. Inspect navigation bursts in User Explorer. A single visitor, a short visit or missing interaction alone is insufficient evidence of automation. Compare suspected traffic in an exploration before considering a permanent data filter.
