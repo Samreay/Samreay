@@ -834,6 +834,7 @@ export const flowchart: FlowchartData = {
     { id: 'b_runic_artist', reviewId: 'runic_artist' },
     { id: 'b_saintess_skel', reviewId: 'saintess_summons_skeletons' },
     { id: 'b_salvos', reviewId: 'salvos' },
+    { id: 'b_save_scumming', reviewId: 'save_scumming' },
     { id: 'b_scholomance', reviewId: 'scholomance' },
     { id: 'b_seventh_bridge', reviewId: 'seventh_bridge_to_the_heavens' },
     { id: 'b_shadow_slave', reviewId: 'shadow_slave' },
@@ -2270,6 +2271,13 @@ export const flowchart: FlowchartData = {
       target: 'b_perfect_run',
       label: 'A save-scumming superhero ensemble',
       color: 'orange',
+    },
+    {
+      id: 'e_d_small_doses_time_b_save_scumming',
+      source: 'd_small_doses_time',
+      target: 'b_save_scumming',
+      label: 'A cyberpunk rift runner with a reload button',
+      color: 'fuchsia',
     },
     {
       id: 'e_d_organization_or_character_poli_b_remonarch',

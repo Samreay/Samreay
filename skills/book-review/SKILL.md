@@ -27,7 +27,7 @@ Create `content/reviews/<slug>/index.md` plus assets in the same folder.
 | `categories` | yes | Always `[reviews]`. |
 | `review` | yes | Tier letter (site uses `S`, `A`, `B`, `C`, `F`, `π`, etc.). **Default for new stubs: `C`.** User may change after writing. |
 | `weight` | yes | Numeric sort on tier list; use a temporary value (e.g. `50`) if final position is unknown. |
-| `sentence` | yes | One-line hook; often the publisher/tagline from Amazon—may match first line of blurb. |
+| `sentence` | yes | One-line hook, often the official tagline or the first sentence of the selected blurb. |
 | `tags` | yes | Lowercase, hyphenated. Common: `in-progress`, `finished`, `litrpg`, `cultivation`, `isekai`, `slice-of-life`, `wholesome`, `sci-fi`, `cyberpunk`, `magic-school`, `female-lead`, `companion`, `kingdom-building`, `system-apocalypse`, `time-loops`, `crafting`, `hard-magic`, `lgbt`, `fanfic`, `parody`, `pf-adjacent`. Infer 2–6 from blurb + genre; user can edit. |
 | `links` | when found | Keys under `links:` are indented **4 spaces** in this repo. Keys: `amazon` (Kindle/ebook URL—majority), `audible`, `royal_road`. Rare: `kindle` instead of `amazon`—prefer `amazon` for consistency. For **Amazon domain**: prefer **`amazon.com` (US)** over `amazon.com.au` or other regions when both list the same work; use a non-US storefront only if the US page is missing or clearly the wrong edition. Commented `# goodreads:` lines appear in some files—optional. |
 | `aliases` | recommended | e.g. `aliases: [/reviews/<slug>]` for short URLs. Add extras only if user asks. |
@@ -36,8 +36,7 @@ Create `content/reviews/<slug>/index.md` plus assets in the same folder.
 
 ### Body markdown
 
-- Many reviews include a `## Blurb` section after optional "as of writing…" lines; copy the Amazon product description verbatim there, following the Amazon blurb rules below (plain paragraphs; no HTML unless matching an existing review style).
-- Some use blockquotes for blurbs instead—default to `## Blurb` + paragraphs unless user wants another style.
+- Include a `## Blurb` section with the text selected in step 3. Use plain Markdown paragraphs by default.
 - **Always** include a `## Thoughts` section after the blurb, with `### Pros` and `### Cons` containing sourced dot points. Leave review prose for the user to write unless they explicitly request it.
 - Cover in-folder: `cover.jpg` or `cover.png` as a **page resource**. The list template matches `*cover*` in page resources; inline image example used elsewhere: `![](cover.jpg?class="img-smaller")`.
 
@@ -62,22 +61,19 @@ Run searches (book title + author) to find:
 
 If any source is missing (no RR, no audio, etc.), omit that key—do not invent URLs.
 
-### 3. Amazon blurb
+### 3. Source the blurb
 
-- Open the Amazon product page (browser tools or fetch).
-- Extract the **product description** (not "Editorial reviews" unless that's all that exists).
-- Copy the description **verbatim** into `## Blurb`. Preserve its wording, punctuation, and paragraph breaks; do not summarize, paraphrase, rewrite, or humanize it. Remove only navigation chrome, "Read more" controls, and duplicate page headings, and convert HTML formatting to Markdown as needed.
-- Start the blurb directly with the copied text. Do not add an attribution preamble or label such as "adapted from", "synopsis adapted from", or "based on the Amazon description".
-- Use that text for:
-  - `## Blurb` body (verbatim text in Markdown paragraphs).
-  - `sentence` — often the first sentence or official tagline if shown separately.
-  - `description` — compress to one compelling line for the reviews index.
+- Use the source and edition the user requests for the blurb. If they supply the text, use that copy. If they leave the source open, prefer the matching Amazon product description and fall back to an official listing for the same work or edition.
+- If the chosen source is inaccessible or the full text cannot be quoted from it, look for an author-written launch or release post for the same edition. Check places such as Reddit, the author's site, and Royal Road announcements. Use a launch post when it contains a matching copy and the applicable quotation rules allow it.
+- Copy the full blurb verbatim when permitted. Preserve wording, punctuation, paragraph breaks, and lists when converting to Markdown. Start with the blurb text and put any source link after it.
+- Use a short, permitted verbatim excerpt only after checking the author's posts for a full copy. Link to the complete blurb and tell the user what the scaffold contains. If you cannot verify an excerpt, leave a placeholder and link to the requested listing when available.
+- Use the official tagline or a short hook for `sentence` and write a one-line summary for `description`.
 
 ### 4. Build `index.md`
 
 - Fill all required front matter fields.
 - Set `links` only with verified URLs.
-- After front matter `---`, add optional one-line reading-status stub if the user wants it, then `## Blurb` and the verbatim product description.
+- After front matter `---`, add an optional one-line reading-status stub if the user wants it, then `## Blurb` as sourced in step 3.
 - **Always** add `## Thoughts` after the blurb and populate its `### Pros` and `### Cons` using the research workflow below. Preserve any review prose the user supplies.
 
 ### 5. Cover image
@@ -97,6 +93,7 @@ curl -fsSL -o "content/reviews/<slug>/cover.jpg" "<image-url>"
 
 - YAML indentation: spaces only; `links` child keys indented 4 spaces (matches existing reviews).
 - No broken front matter quotes in `title` strings.
+- Check the blurb against the requested source and edition, including punctuation and any promotional list. If the requested source is inaccessible, identify the copy used and say that the exact match could not be verified.
 
 
 ### 7. Thoughts
@@ -129,7 +126,7 @@ sentence: "Official tagline or first hook sentence."
 
 ## Blurb
 
-[Paste the Amazon product description verbatim, without an attribution preamble.]
+[Insert the blurb sourced in step 3.]
 
 ## Thoughts
 
@@ -145,5 +142,4 @@ sentence: "Official tagline or first hook sentence."
 
 ## Notes
 
-- Amazon pages may block simple HTTP fetch; use browser snapshot or manual copy from search snippets as fallback, and still prefer a real product page when possible.
 - Default storefront for `links.amazon` is **US (`amazon.com`)** when a US listing exists; non-US only when necessary for the correct edition.
