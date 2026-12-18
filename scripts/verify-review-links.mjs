@@ -63,6 +63,7 @@ try {
       for (const type of ['click', 'auxclick']) document.addEventListener(type, (event) => event.preventDefault());
     });
     await summary.getByText('Flowchart').click();
+    assert.equal((await events('review_any_click')).length, 0);
     await summary.getByText('Amazon').click();
     await end.getByText('Royal Road').click({ button: 'middle' });
     await end.getByText('Audible').click({ button: 'right' });
@@ -76,6 +77,9 @@ try {
     assert.equal(halfway.length, 1);
     assert.equal(interactions.length, 1);
     const clicks = await events('review_outbound_click');
+    assert.deepEqual(await events('review_any_click'), [
+      { send_to: measurementId, content_group: 'Book review', review_id: 'book_of_the_dead' },
+    ]);
     for (const event of [...(await events('page_view')), ...halfway, ...interactions, ...endViews, ...clicks]) {
       assert.equal(event.send_to, measurementId);
       assert.equal(event.content_group, 'Book review');
@@ -106,10 +110,12 @@ try {
   }, id);
   await page.clock.fastForward(6000);
   await click('review-summary-amazon');
+  assert.equal((await events('review_any_click')).length, 1);
   await visibility(true);
   await page.clock.fastForward(60000);
   assert.equal((await events('review_engaged')).length, 0);
   assert.equal((await events('review_engaged_click')).length, 0);
+  assert.equal((await events('review_engaged_any_click')).length, 0);
   await visibility(false);
   await page.clock.fastForward(8000);
   assert.equal((await events('review_engaged')).length, 0);
@@ -123,10 +129,23 @@ try {
   await page.clock.fastForward(30000);
   assert.equal((await events('review_engaged')).length, 1);
   assert.equal((await events('review_outbound_click')).length, 3);
+  assert.equal((await events('review_any_click')).length, 1);
+  assert.deepEqual(await events('review_engaged_any_click'), await events('review_any_click'));
   assert.deepEqual((await events('review_engaged_click')).map((e) => [e.review_id, e.link_id]), [
     ['book_of_the_dead', 'review-summary-amazon'],
     ['book_of_the_dead', 'review-summary-audible'],
   ]);
+
+  // Engagement can also precede the first outbound click.
+  await page.reload();
+  await page.clock.fastForward(16000);
+  assert.equal((await events('review_engaged')).length, 1);
+  assert.equal((await events('review_engaged_any_click')).length, 0);
+  await click('review-after_review-audible');
+  await click('review-summary-amazon');
+  assert.equal((await events('review_any_click')).length, 1);
+  assert.deepEqual(await events('review_engaged_any_click'), await events('review_any_click'));
+  assert.equal((await events('review_engaged_click')).length, 2);
 
   await page.goto('/');
   await page.keyboard.press('End');

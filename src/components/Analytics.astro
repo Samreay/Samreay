@@ -94,6 +94,7 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
           if (remaining <= 0) {
             clock.abort();
             emit('review_engaged');
+            if (clicked.size) emit('review_engaged_any_click');
             for (const params of clicked.values()) emit('review_engaged_click', params);
           } else if (!document.hidden && document.hasFocus() && event?.type !== 'pagehide') {
             started = now;
@@ -156,6 +157,12 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
               link_id: link.id,
             };
             if (params.link_position === 'after_review') markEnd();
+            // No link dimensions on these two events. GA4 can then deduplicate
+            // users across buttons even in the table pivoted by Link ID.
+            if (!clicked.size) {
+              emit('review_any_click');
+              if (remaining <= 0) emit('review_engaged_any_click');
+            }
             emit('review_outbound_click', params);
             if (!clicked.has(link.id)) {
               clicked.set(link.id, params);

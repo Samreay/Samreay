@@ -48,10 +48,10 @@ For separate breakdowns by platform and placement, register `book_platform` and 
 Use a date range after the engagement rollout on 18 December 2026. Earlier views have no matching engagement instrumentation. For a free-form exploration retain the review and hostname filters above, and set **Event name** to **matches regex** with this pattern.
 
 ```
-^(page_view|review_(interaction|engaged|halfway|end_view|outbound_click|engaged_click))$
+^(page_view|review_(interaction|engaged|halfway|end_view|outbound_click|engaged_click|any_click|engaged_any_click))$
 ```
 
-Use **Page path and screen class** as rows, **Event name** then **Link ID** as columns, and **Total users** as the value. Set the column limit to 20 and show 250 rows. Export as CSV. A second export without Link ID gives unique clickers across all buttons if people use several. Check that the column limit has not cut off any events. For a narrower table use `^(review_engaged|review_engaged_click)$` to isolate engaged readers.
+Use **Page path and screen class** as rows, **Event name** then **Link ID** as columns, and **Total users** as the value. Set the column limit to 20 and show 250 rows. Export as CSV. For periods starting 19 December 2026 or later, the button table alone supplies unique clickers for both audiences. Use **Total users** from the two events without link IDs in the table below. For earlier or mixed periods, include the matching export without Link ID to deduplicate across buttons. Check that the column limit has not cut off any events. For a narrower table use `^review_engaged(_click|_any_click)?$` to isolate engaged readers.
 
 | Event | Meaning |
 | --- | --- |
@@ -59,9 +59,11 @@ Use **Page path and screen class** as rows, **Event name** then **Link ID** as c
 | `review_engaged` | 15 cumulative seconds in a visible, focused tab. |
 | `review_halfway` | The bottom of the visible viewport reached the midpoint of the review prose. |
 | `review_end_view` | The lower book links appeared on screen or a visitor activated one. |
+| `review_any_click` | First outbound activation on this review page load. No Link ID. |
+| `review_engaged_any_click` | First time this page load has both 15 seconds of foreground time and an outbound click. No Link ID. |
 | `review_outbound_click` | Every tracked outbound button activation, including quick clicks. |
 | `review_engaged_click` | Both a click and 15 seconds of foreground time occurred on the same page load, in either order. Recorded once per button. |
 
-Use `review_engaged_click` users divided by `review_engaged` users for engaged CTR. Never add these events to raw outbound clicks. For completion, divide end-view users by page-view users. For lower button CTR, divide users clicking that lower button by end-view users. Use the grand total for each metric across reviews. People can appear in multiple rows.
+For the single CSV, divide `review_any_click` users by `page_view` users for overall CTR. Divide `review_engaged_any_click` users by `review_engaged` users for engaged CTR. Use the link-specific events only for the per-button breakdown. Never sum these event counts. For completion, divide end-view users by page-view users. For lower button CTR, divide users clicking that lower button by end-view users. Use the grand total for each metric across reviews. People can appear in multiple rows.
 
 For a traffic quality check, remove the event filter from a separate exploration. Compare session source / medium, browser version, screen resolution and city with sessions, engaged sessions, views and average engagement time per session. Inspect navigation bursts in User Explorer. A single visitor, a short visit or missing interaction alone is insufficient evidence of automation. Compare suspected traffic in an exploration before considering a permanent data filter.
