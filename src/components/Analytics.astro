@@ -64,6 +64,32 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
       document.addEventListener('astro:hydrate', scheduleAnalytics, { capture: true, signal: listeners.signal });
       scheduleAnalytics();
 
+      // Islands can report choices without loading a second tag or bypassing the origin guard.
+      window.trackReviewEvent = (name, params) => {
+        loadAnalytics();
+        gtag('event', name, { send_to: TRACKING_ID, ...params });
+      };
+
+      // Delegate so hydrated, filtered and virtualised cards work too. The destination
+      // is the discovered review, even when the reader is already on another review.
+      const trackDiscovery = (event) => {
+        if (event.defaultPrevented || !(event.target instanceof Element) || event.target.closest('button')) return;
+        const link = event.target.closest('a[href]');
+        const context = link?.closest('[data-discovery-source]');
+        if (!context || link.origin !== location.origin) return;
+        const match = link.pathname.match(/^\/reviews\/([^/]+)\/?$/);
+        if (!match || ['flowchart', 'book-magnets'].includes(match[1])) return;
+        window.trackReviewEvent('review_discovery', {
+          review_id: match[1],
+          discovery_source: context.dataset.discoverySource,
+          placement: context.dataset.placement,
+        });
+      };
+      document.addEventListener('click', trackDiscovery);
+      document.addEventListener('auxclick', (event) => {
+        if (event.button === 1) trackDiscovery(event);
+      });
+
       if (review) {
         const emit = (name, params = {}) => gtag('event', name, { ...eventParams, ...params });
 

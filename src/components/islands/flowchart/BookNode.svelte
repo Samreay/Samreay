@@ -36,6 +36,8 @@
     <a
       class="card_rotator small_rot card_layer block"
       href={data.link}
+      data-discovery-source="flowchart_node"
+      data-placement="map"
       aria-label={data.title}
     >
       <div class="card_layer">

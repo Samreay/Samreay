@@ -79,7 +79,7 @@ const reviewMarkdown =
         </div>
       </article>
     </div>
-    <div class="max-w-xl2 mx-auto" data-review-body><Content /></div>
+    <div class="max-w-xl2 mx-auto" data-review-body data-discovery-source="review" data-placement="inline"><Content /></div>
     {Object.keys(entry.data.links).length > 0 && (
       <section class="max-w-2xl mx-auto" aria-labelledby="book-links-title">
         <h2 id="book-links-title" class="text-2xl font-bold mb-5">Find the book</h2>
@@ -88,7 +88,7 @@ const reviewMarkdown =
     )}
     <ReviewFlowchartBranch entry={entry} allEntries={allEntries} />
     {similarReviews.length > 0 && (
-      <div class="mt-20">
+      <div class="mt-20" data-discovery-source="related_reviews" data-placement="similar_tags">
         <h2 class="text-2xl font-bold text-center mb-8">Books with similar tags</h2>
         <p class="text-center">(It's literally just tag overlap, nothing that works very well.)</p>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto">

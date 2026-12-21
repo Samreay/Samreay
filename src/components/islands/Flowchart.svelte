@@ -17,6 +17,7 @@
   import OffsetLabelEdge from './flowchart/OffsetLabelEdge.svelte';
   import type { FlowNode, FlowEdge, BookNodePayload, DecisionNodePayload } from '../../lib/flowchart-layout';
   import { RelaxSimulator } from '../../lib/flowchart-relax';
+  import { searchTracker } from '../../lib/reviewAnalytics';
   import type { EdgeSpec } from '../../lib/flowchart-relax';
 
   let {
@@ -315,6 +316,13 @@
   function chooseAnswer(edgeId: string): void {
     const edge = edges.find((e) => e.id === edgeId);
     if (!edge) return;
+    // Stable question IDs disambiguate repeated prompts. Restores and Back
+    // never call this handler and therefore do not count as new answers.
+    window.trackReviewEvent?.('flowchart_step', {
+      question: edge.source,
+      answer: String(edge.label || edge.target),
+      step_number: quizPath.length,
+    });
     if (edge.data) edge.data.quizTrail = true;
     quizPath = [...quizPath, edge.target];
     _updateUrl(quizPath);
@@ -439,6 +447,16 @@
     return n;
   });
 
+  const search = searchTracker('flowchart_search', () =>
+    matchedNodeIds === null ? nodes.filter((node) => node.type === 'book').length : matchedBookCount
+  );
+
+  function updateSearch(value: string) {
+    if (value === searchTerm) return;
+    searchTerm = value;
+    search.change(!!value.trim());
+  }
+
   // Dimming custom nodes avoids replacing the graph model on every keystroke.
   const dimActive = $derived(matchedNodeIds !== null && totalMatches > 0);
   setContext<(nodeId: string) => boolean>(
@@ -473,7 +491,7 @@
         e.preventDefault();
         searchInputEl?.focus();
       } else if (e.key === 'Escape' && target === searchInputEl) {
-        searchTerm = '';
+        updateSearch('');
         searchInputEl?.blur();
       }
     };
@@ -855,7 +873,9 @@
         <Panel position="top-center" class="flowchart-search">
           <input
             bind:this={searchInputEl}
-            bind:value={searchTerm}
+            value={searchTerm}
+            oninput={(event) => updateSearch(event.currentTarget.value)}
+            onblur={search.flush}
             type="search"
             class="bg-gray-800 rounded-md text-gray-100 m-2 px-3 py-2"
             placeholder="Search... (press /)"
@@ -886,7 +906,7 @@
               type="button"
               class="inline-flex items-center m-2 px-3 py-2 bg-gray-700 hover:bg-main-700 rounded-md cursor-pointer text-gray-100"
               onclick={() => {
-                searchTerm = '';
+                updateSearch('');
                 searchInputEl?.focus();
               }}
               aria-label="Clear search"
@@ -947,7 +967,7 @@
       <div class="quiz-result__card">
         <p class="quiz-result__label">Your next read is...</p>
         <div class="quiz-result__book">
-          <div class="quiz-result__cover">
+          <div class="quiz-result__cover" data-discovery-source="flowchart_quiz" data-placement="cover">
             <ReviewCard
               layout="cover"
               linkLabel={`Read the ${quizBookData.title} review`}
@@ -974,6 +994,8 @@
         <div class="quiz-result__actions">
           <a
             href={quizBookData.link}
+            data-discovery-source="flowchart_quiz"
+            data-placement="button"
             class="quiz-result__btn quiz-result__btn--primary"
           >
             View Review →

@@ -11,7 +11,7 @@ try {
   await page.context().route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === new URL(baseURL).origin) return route.continue();
-    if (url.origin !== site || !['document', 'stylesheet'].includes(route.request().resourceType())) {
+    if (url.origin !== site || !['document', 'stylesheet', 'script'].includes(route.request().resourceType())) {
       return route.fulfill({ status: 204 });
     }
     const response = await page.request.get(new URL(url.pathname + url.search, baseURL).href);
@@ -95,6 +95,86 @@ try {
     );
   }
 
+  // Exercise hydrated islands under the production origin, without contacting GA.
+  const stayOnPage = () => page.evaluate(() => {
+    for (const type of ['click', 'auxclick']) {
+      window.addEventListener(type, (event) => {
+        if (event.target.closest('a')) event.preventDefault();
+      });
+    }
+  });
+  await stayOnPage();
+  const related = page.locator('[data-discovery-source="related_reviews"] a').first();
+  const destination = (await related.getAttribute('href')).split('/')[2];
+  await related.press('Enter');
+  const [discovery] = await events('review_discovery');
+  assert.equal(discovery.review_id, destination);
+  assert.equal(discovery.discovery_source, 'related_reviews');
+
+  await page.goto('/reviews/?l=wide');
+  await page.locator('astro-island:not([ssr]) #search-input').waitFor();
+  await stayOnPage();
+  assert.deepEqual(await events('review_filter'), []);
+  await page.locator('.bookmark-btn').first().press('Enter');
+  await page.getByTitle('Show reading list only').waitFor();
+  assert.deepEqual(await events('review_discovery'), []);
+  const count = () => page.locator('#all-card-wrapper [data-review-card]').count();
+  const tag = page.locator('#tags .tag-cultivation');
+  for (const action of ['include', 'exclude', 'remove']) {
+    await tag.click();
+    const filter = (await events('review_filter')).at(-1);
+    assert.equal(filter.filter_type, 'tag_' + action);
+    assert.equal(filter.filter_value, 'cultivation');
+    assert.equal(filter.result_count, await count());
+  }
+  const search = page.locator('#search-input');
+  await search.fill('private input');
+  await search.fill('cradle');
+  await search.blur();
+  const filters = await events('review_filter');
+  assert.equal(filters.length, 4);
+  assert.equal(filters.at(-1).result_count, await count());
+  assert.equal(filters.at(-1).filter_value, 'active');
+  assert.doesNotMatch(JSON.stringify(filters), /private input|cradle/);
+  const cradle = page.locator('#all-card-wrapper a[href="/reviews/cradle/"]');
+  await cradle.click({ button: 'right' });
+  await cradle.click({ button: 'middle' });
+  const discoveries = await events('review_discovery');
+  assert.equal(discoveries.length, 1);
+  assert.equal(discoveries[0].review_id, 'cradle');
+  assert.equal(discoveries[0].discovery_source, 'search');
+  assert.equal(discoveries[0].placement, 'wide');
+
+  await page.goto('/reviews/flowchart/?path=d_haaaave_you_read_cradle');
+  await stayOnPage();
+  const answer = page.getByRole('button', { name: 'No', exact: true });
+  await answer.waitFor();
+  assert.deepEqual(await events('flowchart_step'), []);
+  await answer.click();
+  const steps = await events('flowchart_step');
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0].question, 'd_haaaave_you_read_cradle');
+  assert.equal(steps[0].answer, 'No');
+  assert.equal(steps[0].step_number, 1);
+  await page.locator('.quiz-result__cover a').press('Enter');
+  await page.locator('.quiz-result__actions a').click();
+  assert.deepEqual((await events('review_discovery')).map(e => [e.review_id, e.discovery_source, e.placement]), [
+    ['cradle', 'flowchart_quiz', 'cover'],
+    ['cradle', 'flowchart_quiz', 'button'],
+  ]);
+  await page.goto('/reviews/flowchart/?book=b_cradle');
+  await stayOnPage();
+  await page.locator('.book-node a[href="/reviews/cradle/"]').press('Enter');
+  assert.equal((await events('review_discovery'))[0].discovery_source, 'flowchart_node');
+  assert.deepEqual(await events('flowchart_step'), []);
+  const mapSearch = page.getByLabel('Search the flowchart');
+  await mapSearch.fill('private nonmatching query');
+  await mapSearch.blur();
+  const [mapFilter] = await events('review_filter');
+  assert.equal(mapFilter.filter_type, 'flowchart_search');
+  assert.equal(mapFilter.filter_value, 'active');
+  assert.equal(mapFilter.result_count, 0);
+
   // Exercise the foreground timer deterministically, including a user who opens a
   // link in another tab before reaching 15 seconds and then resumes reading.
   await page.clock.install();
@@ -155,6 +235,10 @@ try {
   const [home] = await events('page_view');
   assert.equal(home.content_group, undefined);
   assert.equal(home.review_id, undefined);
+  await stayOnPage();
+  await page.locator('[data-discovery-source="home"] a').first().press('Enter');
+  assert.equal((await events('review_discovery'))[0].discovery_source, 'home');
+  await page.context().unrouteAll({ behavior: 'wait' });
   console.log('Review links and queued GA4 events passed on mobile and desktop.');
 } finally {
   await browser.close();

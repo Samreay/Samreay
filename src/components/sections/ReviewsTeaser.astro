@@ -15,7 +15,7 @@ const reviews = (await getCollection('reviews'))
       And if you want an fun flowchart or tier list, that's available too!
     </p>
   </div>
-  <div class="max-w-sm mx-auto md:max-w-none">
+  <div class="max-w-sm mx-auto md:max-w-none" data-discovery-source="home" data-placement="latest_reviews">
     <div class="grid gap-12 md:grid-cols-3 lg:grid-cols-4 lg:grid-cols-5 md:gap-x-6 md:gap-y-8 items-start">
       {reviews.map((entry) => <ReviewCoverCard entry={entry} />)}
     </div>

@@ -5,6 +5,7 @@
   import ReviewCard from '../ReviewCard.svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { captureElement } from '../../lib/screenshot';
+  import { searchTracker, trackFilter } from '../../lib/reviewAnalytics';
 
   type Layout = 'wide' | 'cover' | 'tier';
   type Props = {
@@ -160,8 +161,15 @@
   }
 
   function clearReadingList() {
+    const wasFiltered = showReadingList;
     readingList.clear();
     showReadingList = false;
+    if (wasFiltered) trackFilter('reading_list', 'clear', visiblePosts.length);
+  }
+
+  function toggleReadingList() {
+    showReadingList = !showReadingList;
+    trackFilter('reading_list', showReadingList ? 'on' : 'off', visiblePosts.length);
   }
 
   function clickTag(tag: string) {
@@ -176,14 +184,18 @@
     } else {
       tagActivations = { ...tagActivations, [tag]: true };
     }
+    const action = tagActivations[tag] === true ? 'include' : tagActivations[tag] === false ? 'exclude' : 'remove';
+    trackFilter(`tag_${action}`, tag, visiblePosts.length);
   }
 
   function reset() {
+    const wasFiltered = discoverySource !== 'review_listing';
     tagActivations = {};
     searchTerm = '';
     layout = defaultLayout;
     byRank = true;
     showReadingList = false;
+    if (wasFiltered) trackFilter('reset', 'all', visiblePosts.length);
   }
 
   // Screenshot export: capture the whole card list (not just the viewport)
@@ -241,6 +253,15 @@
         if (layout === 'tier' || byRank) return a.weight - b.weight;
         return a.date < b.date ? 1 : -1;
       });
+  });
+
+  const search = searchTracker('search', () => visiblePosts.length);
+  // Attribute a single click once, even when filters are combined.
+  const discoverySource = $derived.by(() => {
+    if (searchTerm.trim()) return 'search';
+    if (showReadingList) return 'reading_list';
+    if (Object.keys(tagActivations).length) return 'tag_filter';
+    return 'review_listing';
   });
 
   const groupedPosts = $derived.by(() => {
@@ -385,11 +406,15 @@
       >
     </label>
     <input
-      oninput={(e) => (searchTerm = (e.currentTarget as HTMLInputElement).value)}
+      oninput={(e) => {
+        searchTerm = e.currentTarget.value;
+        search.change(!!searchTerm.trim());
+      }}
+      onblur={search.flush}
       type="text"
       id="search-input"
       name="search"
-      bind:value={searchTerm}
+      value={searchTerm}
       class="bg-gray-800 rounded-md text-gray-100 m-2"
       placeholder="Search..."
     />
@@ -398,7 +423,7 @@
         type="button"
         class="inline-flex items-center gap-1 m-2 px-4 py-2 rounded-md cursor-pointer text-gray-100
                {showReadingList ? 'bg-yellow-600 hover:bg-yellow-500' : 'bg-gray-700 hover:bg-main-700'}"
-        onclick={() => (showReadingList = !showReadingList)}
+        onclick={toggleReadingList}
         title={showReadingList ? 'Show all reviews' : 'Show reading list only'}
       >
         <svg
@@ -508,6 +533,8 @@
 
 <div
   id="all-card-wrapper"
+  data-discovery-source={discoverySource}
+  data-placement={layout}
   class="{layout === 'tier' ? 'mt-8 flex flex-col gap-1' : ''}
          {capturing ? 'screenshotting' : ''}"
 >

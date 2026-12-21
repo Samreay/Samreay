@@ -72,7 +72,7 @@ const fallback = flowchart.decisions.map((d) => {
     */}
     <Flowchart client:only="svelte" {nodes} {edges} />
 
-    <div class="sr-only" aria-label="Flowchart as a list">
+    <div class="sr-only" aria-label="Flowchart as a list" data-discovery-source="flowchart_node" data-placement="list">
       {fallback.map((d) => (
         <section>
           <h2>{d.prompt}</h2>

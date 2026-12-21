@@ -345,6 +345,7 @@
                     onblur={e => { if (!e.currentTarget.value.trim()) delete prefs.titles[book.id]; }} /></label>
                   {#if book.reviewId && book.rating}
                     <a class="review-tier" href={'/reviews/' + book.reviewId + '/'} target="_blank" rel="noopener"
+                       data-discovery-source="book_magnets" data-placement="review_tier"
                       aria-label={'Read my review of ' + editorLabel(byId.get(book.id)!) + ' · Tier ' + book.rating}
                       style:--review-gradient={'var(--grad-' + (book.rating === 'π' ? 'm' : book.rating.toLowerCase()) + ')'}>
                       <span class="tier-letter">{book.rating}</span>
