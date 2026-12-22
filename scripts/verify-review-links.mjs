@@ -145,6 +145,30 @@ try {
   assert.equal(artistClicks[2].artist_platform, 'artstation');
   assert.deepEqual(await events('review_outbound_click'), []);
 
+  await page.goto('/');
+  await stayOnPage();
+  const covers = page.locator('#books a[data-home-book]');
+  const titles = ['Soul Relic', 'Scion of Storms', 'Sanctuary', 'Shieldsmith', 'Siegebreaker', 'Sovereign'];
+  assert.equal(await covers.count(), titles.length);
+  await covers.first().click({ button: 'right' });
+  await covers.first().evaluate((link) => {
+    link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+  assert.deepEqual(await events('home_book_click'), []);
+  await covers.first().click();
+  await covers.nth(1).click({ button: 'middle' });
+  for (let i = 2; i < titles.length; i++) await covers.nth(i).press('Enter');
+  assert.deepEqual(await events('home_book_click'), titles.map((title, i) => ({
+    send_to: discovery.send_to,
+    home_book_title: title,
+    book_volume: i + 1,
+    link_id: `home-book-${i + 1}`,
+    link_domain: 'mybook.to',
+  })));
+  assert.deepEqual(await events('review_outbound_click'), []);
+  assert.deepEqual(await events('artist_outbound_click'), []);
+
   await page.goto('/reviews/?l=wide');
   await page.locator('astro-island:not([ssr]) #search-input').waitFor();
   await stayOnPage();
@@ -220,7 +244,7 @@ try {
   const click = (id) => page.evaluate((id) => {
     const link = document.getElementById(id);
     link.addEventListener('click', (event) => event.preventDefault(), { once: true });
-    link.click();
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   }, id);
   await page.clock.fastForward(6000);
   await click('review-summary-amazon');

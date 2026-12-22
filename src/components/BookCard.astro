@@ -10,7 +10,13 @@ const { book } = Astro.props;
 ---
 <article class="flex flex-col h-full col-span-1 fancy_card">
   <div class="card_translator">
-    <a class="card_rotator block card_layer" href={book.link}>
+    <a
+      class="card_rotator block card_layer"
+      href={book.link}
+      id={`home-book-${book.volume}`}
+      data-home-book={book.name}
+      data-book-volume={book.volume}
+    >
       <figure class="card_layer">
         <Image
           src={book.cover}

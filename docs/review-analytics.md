@@ -68,6 +68,12 @@ For the single CSV, divide `review_any_click` users by `page_view` users for ove
 
 For a traffic quality check, remove the event filter from a separate exploration. Compare session source / medium, browser version, screen resolution and city with sessions, engaged sessions, views and average engagement time per session. Inspect navigation bursts in User Explorer. A single visitor, a short visit or missing interaction alone is insufficient evidence of automation. Compare suspected traffic in an exploration before considering a permanent data filter.
 
+## Home page book covers
+
+Filter **Event name** to `home_book_click` and break down **Event count** and **Total users** by **Home book title** (event-scoped `home_book_title`) or **Link ID** (`home-book-<volume>`). The event also includes `book_volume` and `link_domain`. The cover identifies the title even when two books share a redirect.
+
+For click-through, divide distinct home page visitors who clicked by all distinct home page visitors in the same period. Use dates after tracking went live. Count only the custom event to avoid double counting GA's automatic `click`. A cover click does not confirm a purchase.
+
 ## Blog posts, tutorials and Artist Corner
 
 Use `page_view` with the page path and title for individual posts under `/blogs/` and `/tutorials/`. The section indexes and `/artists/` also send a page view. The artists share one directory, so viewing the page does not establish which artists someone saw.

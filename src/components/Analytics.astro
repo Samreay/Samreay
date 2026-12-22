@@ -75,6 +75,19 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
         if (event.defaultPrevented || !(event.target instanceof Element) || event.target.closest('button')) return;
         const link = event.target.closest('a[href]');
         if (!(link instanceof HTMLAnchorElement)) return;
+        // Two covers can share a redirect, so identify the book by the card.
+        if (link.dataset.homeBook && link.closest('#books')) {
+          if (link.origin === location.origin || !/^https?:$/.test(link.protocol)) return;
+          loadAnalytics();
+          gtag('event', 'home_book_click', {
+            send_to: TRACKING_ID,
+            home_book_title: link.dataset.homeBook,
+            book_volume: Number(link.dataset.bookVolume),
+            link_id: link.id,
+            link_domain: link.hostname,
+          });
+          return;
+        }
         if (link.dataset.artistPlatform) {
           const artist = link.closest('[data-artist]');
           if (!artist || link.origin === location.origin || !/^https?:$/.test(link.protocol)) return;
