@@ -792,9 +792,6 @@ a {
   }
 }
 @media (max-width: 985px) {
-  .wrap:has(#traffic:not([hidden])) #stamp {
-    display: none;
-  }
   .wrap:has(#traffic:not([hidden])) header > .group {
     margin-left: auto;
   }
@@ -1524,7 +1521,8 @@ a {
     justify-content: space-between;
   }
   #range {
-    height: 26px;
+    padding: 0 7px;
+    height: 30px;
     font-size: 11px;
   }
   .wrap header #stamp,
@@ -1532,5 +1530,135 @@ a {
     display: inline;
     font-size: 11px;
     margin-right: 0;
+  }
+}
+
+#range svg:first-child {
+  color: var(--purple);
+}
+header:has(+ #periodPicker:popover-open) #range,
+#range[aria-busy='true'] {
+  border-color: var(--purple);
+}
+#range[aria-busy='true'] {
+  cursor: progress;
+}
+#periodPicker {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(360px, calc(100vw - 20px));
+  padding: 16px;
+  color: var(--ink);
+  background: #151925;
+  border: 1px solid #383f55;
+  border-radius: 14px;
+  box-shadow:
+    0 18px 52px #0009,
+    0 0 28px #957aff10;
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+}
+#periodPicker strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+#periodPicker small {
+  font-size: 11px;
+}
+#periodPicker .presets {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1fr 1.1fr 0.85fr;
+  margin: 14px 0 18px;
+}
+#periodPicker .presets button {
+  padding: 0 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#periodPicker button[aria-pressed='true'] {
+  border-color: #8d7cdf;
+  background: #2c2847;
+  color: #d4caff;
+}
+#periodPicker fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  border: none;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 16px;
+  margin: 0;
+  min-width: 0;
+}
+#periodPicker legend {
+  padding: 0 10px 0 0;
+  font-size: 13px;
+  font-weight: 540;
+}
+#periodPicker label {
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+#periodPicker input {
+  margin-top: 4px;
+  width: 100%;
+  padding: 0 6px;
+  font-size: 12px;
+  color-scheme: dark;
+}
+#periodPicker :focus-visible,
+#range:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+#rangeError,
+#noSessions {
+  text-align: center;
+  padding: 8px 12px;
+  background: #1e2032;
+  color: #d2c8ff;
+}
+#rangeError {
+  color: #ffb5ac;
+}
+@media (max-width: 1100px) and (min-width: 681px) {
+  .wrap header #stamp {
+    font-size: 11px;
+    margin-right: 0;
+  }
+  .wrap header nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 820px) and (min-width: 681px) {
+  .wrap header .brand,
+  #stamp:before,
+  #range svg:first-child {
+    display: none;
+  }
+  .wrap header nav button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 405px) {
+  #range svg:first-child {
+    display: none;
+  }
+  .wrap header #stamp,
+  .wrap:has(#traffic:not([hidden])) #stamp {
+    font-size: 10px;
+  }
+  #stamp:before {
+    display: none;
+  }
+  #periodPicker {
+    padding: 12px;
+  }
+  #periodPicker input {
+    font-size: 11px;
+    padding: 0 3px;
   }
 }

@@ -1,4 +1,4 @@
-export function attachCTR(data, period, page, books) {
+export function attachCTR(page, books) {
   const root = document.getElementById('ctr').attachShadow({ mode: 'open' });
   root.append(document.getElementById('ctrTemplate').content.cloneNode(true));
   const $ = (id) => root.getElementById(id);
@@ -249,7 +249,7 @@ export function attachCTR(data, period, page, books) {
     const target = $('data').querySelector('th[aria-sort]');
     if (target) target.scrollIntoView({ block: 'nearest', inline: 'center' });
   };
-  function bigQuery() {
+  return function refresh(data, period) {
     const stats = new Map();
     const empty = () => ({
       views: new Set(),
@@ -328,6 +328,5 @@ export function attachCTR(data, period, page, books) {
     report = { all: make(false), engaged: make(true) };
     $('period').textContent = 'BigQuery · ' + period + ' · All sessions in the selected period';
     showAudience();
-  }
-  bigQuery();
+  };
 }

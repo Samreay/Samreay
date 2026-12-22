@@ -1,3 +1,4 @@
+import { setupPeriod } from './period.js';
 import { attachCTR } from './reviews.js';
 
 async function fetchJSON(path, digest) {
@@ -14,41 +15,23 @@ async function fetchJSON(path, digest) {
 
 async function load() {
   const [manifest, catalogue] = await Promise.all([fetchJSON('./data/manifest.json'), fetchJSON('./catalogue.json')]);
-  const range = document.getElementById('range');
-  const url = new URL(location.href);
   const files = manifest.files;
-  for (const { month } of [...files].reverse()) {
-    if (!/^\d{4}-\d{2}$/.test(month)) throw Error('Invalid month');
-    range.add(
-      new Option(
-        new Date(month + '-01T12:00:00').toLocaleDateString('en-AU', { year: 'numeric', month: 'long' }),
-        month
-      )
-    );
+  if (!files.length || files.some((f) => !/^\d{4}-\d{2}$/.test(f.month))) throw Error('Invalid months');
+  async function readMonth(file) {
+    const rows = await fetchJSON('./data/' + file.month + '.json?v=' + file.digest, file.digest);
+    if (rows.length !== file.sessions) throw Error('Incomplete month');
+    return rows;
   }
-  if (files.length > 1) range.add(new Option('All time', 'all'));
-  const requested = url.searchParams.get('month');
-  if ([...range.options].some((o) => o.value === requested)) range.value = requested;
-  range.onchange = () => {
-    url.searchParams.set('month', range.value);
-    url.hash = document.querySelector('nav [aria-selected=true]').getAttribute('aria-controls');
-    location.assign(url);
-  };
-  const chosen = files.filter((f) => range.value === 'all' || f.month === range.value);
-  const batches = await Promise.all(
-    chosen.map(async (f) => {
-      const rows = await fetchJSON('./data/' + f.month + '.json?v=' + f.digest, f.digest);
-      if (rows.length !== f.sessions) throw Error('Incomplete month');
-      return rows;
-    })
-  );
   const updated =
     'Updated ' + new Date(manifest.updated).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
   document.getElementById('stamp').title = updated;
   document.getElementById('refreshTime').textContent = updated + ' · BigQuery daily export';
-  document.querySelector('.wrap').hidden = false;
-  document.getElementById('loading').hidden = true;
-  mount(batches.flat(), catalogue);
+  const render = mount(catalogue);
+  await setupPeriod(files, readMonth, (rows, label) => {
+    document.querySelector('.wrap').hidden = false;
+    document.getElementById('loading').hidden = true;
+    render(rows, label);
+  });
 }
 
 load().catch((error) => {
@@ -60,7 +43,7 @@ load().catch((error) => {
   status.querySelector('a').hidden = false;
 });
 
-function mount(rows, { names, questions, books, rules, layout: embedded }) {
+function mount({ names, questions, books, rules, layout: embedded }) {
   const $ = (id) => document.getElementById(id),
     esc = (s) =>
       String(s ?? '').replace(
@@ -75,12 +58,6 @@ function mount(rows, { names, questions, books, rules, layout: embedded }) {
       .replace(/[_-]/g, ' ')
       .replace(/\b\w/g, (c) => c.toUpperCase());
   const title = (k) => (Object.hasOwn(names, k) && names[k]) || pretty(k);
-  const date = (d) =>
-    new Date(d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6) + 'T12:00:00').toLocaleDateString('en-AU', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
   function page(e) {
     const key = e.path?.replace(/\/+$/, '') || (e.path ? '' : '?'),
       slug = key.split('/')[2];
@@ -146,10 +123,10 @@ function mount(rows, { names, questions, books, rules, layout: embedded }) {
     );
   }
   function init(rows) {
-    if (!rows.length) throw Error('No sessions found.');
     data = rows.map(session);
-    const days = uniq(data.map((s) => s.day)).sort();
-    period = date(days[0]) + (days.length > 1 ? ' – ' + date(days.at(-1)) : '');
+    $('start')
+      .querySelectorAll('optgroup')
+      .forEach((group) => group.remove());
     $('start').length = 5;
     for (const label of ['Blogs', 'Blog post', 'Tutorials', 'Tutorial', 'Artists'])
       $('start').add(new Option(label === 'Artists' ? 'Artist directory' : label, label));
@@ -167,7 +144,6 @@ function mount(rows, { names, questions, books, rules, layout: embedded }) {
       for (const [k, name] of [...list].sort((a, b) => a[1].localeCompare(b[1]))) g.append(new Option(name, k));
       if (list.size) $('start').append(g);
     }
-    options('day', 'All dates', days, date);
     options(
       'channel',
       'All channels',
@@ -244,14 +220,17 @@ function mount(rows, { names, questions, books, rules, layout: embedded }) {
       $(key).hidden = key !== panel;
       button.setAttribute('aria-selected', key === panel);
     }
-    $('stamp').textContent = 'Through ' + period.split(' – ').at(-1);
     if (panel === 'traffic' && resumeOverview && !player) {
       resumeOverview = false;
       startAnimation(1, true);
     }
   }
   tabs.forEach((button, i) => {
-    button.onclick = () => tab(button.getAttribute('aria-controls'));
+    button.onclick = () => {
+      const key = button.getAttribute('aria-controls');
+      tab(key);
+      history.replaceState(null, '', '#' + key);
+    };
     button.onkeydown = (e) => {
       if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
       e.preventDefault();
@@ -260,7 +239,6 @@ function mount(rows, { names, questions, books, rules, layout: embedded }) {
       next.focus();
     };
   });
-  let period = '';
   const palette = {
     own: '#ff978c',
     blog: '#edbd7c',
@@ -597,22 +575,22 @@ function mount(rows, { names, questions, books, rules, layout: embedded }) {
       );
   }
   function reset() {
-    for (const id of ['start', 'audience', 'outcome', 'day', 'platform', 'device', 'channel']) $(id).value = '';
+    for (const id of controls) $(id).value = '';
     filter = null;
     collapsed.clear();
     $('settings').hidden = true;
     $('filters').setAttribute('aria-expanded', 'false');
-    $('stamp').textContent = 'Through ' + period.split(' – ').at(-1);
     for (const s of data) s.route ??= getRoute(s);
     draw();
     // Open on the completed map. Only the outbound orbits keep moving.
-    if (selected.some((s) => s.clicks.length)) startAnimation(1, true);
+    resumeOverview = selected.some((s) => s.clicks.length);
+    if (resumeOverview && !$('traffic').hidden) startAnimation(1, true);
   }
   $('filters').onclick = () => {
     $('settings').hidden = !$('settings').hidden;
     $('filters').setAttribute('aria-expanded', !$('settings').hidden);
   };
-  const controls = ['start', 'outcome', 'audience', 'device', 'day', 'platform', 'channel'];
+  const controls = ['start', 'outcome', 'audience', 'device', 'platform', 'channel'];
   for (const id of controls) $(id).onchange = () => draw();
   function draw() {
     pausePhysics();
@@ -621,7 +599,7 @@ function mount(rows, { names, questions, books, rules, layout: embedded }) {
     const v = (id) => $(id).value;
     selected = data.filter((s) => {
       if (filter && !filter.ids.has(s.id)) return false;
-      if (['device', 'channel', 'day'].some((k) => v(k) && v(k) !== s[k])) return false;
+      if (['device', 'channel'].some((k) => v(k) && v(k) !== s[k])) return false;
       if (v('outcome') && !!s.clicks.length !== (v('outcome') === 'yes')) return false;
       if (
         v('audience') === 'multi' ? s.path.filter((p) => p.key != null).length < 2 : v('audience') && !s[v('audience')]
@@ -1893,7 +1871,7 @@ function mount(rows, { names, questions, books, rules, layout: embedded }) {
     }
   };
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !$('periodPicker').matches(':popover-open')) {
       closeInfo();
       if (!$('physicsBox').hidden) $('physics').click();
     }
@@ -2492,8 +2470,14 @@ function mount(rows, { names, questions, books, rules, layout: embedded }) {
   $('stop').onclick = stop;
 
   $('clearEmpty').onclick = reset;
-  init(rows);
-  attachCTR(data, period, page, books);
+  const refreshCTR = attachCTR(page, books);
   const target = tabs.find((t) => t.getAttribute('aria-controls') === location.hash.slice(1));
-  if (target) target.click();
+  let initial = true;
+  return (rows, period) => {
+    init(rows);
+    refreshCTR(data, period);
+    $('noSessions').hidden = rows.length !== 0;
+    if (initial && target) tab(target.getAttribute('aria-controls'));
+    initial = false;
+  };
 }

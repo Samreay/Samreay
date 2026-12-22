@@ -31,6 +31,7 @@ test('groups sessions by month, omits private or unknown fields and leaves uncha
   const snapshot = () => readFile(join(dir, 'manifest.json'), 'utf8');
   await publish([first, second], dir);
   const original = await snapshot();
+  assert.equal(JSON.parse(original).files[0].from, first.day);
   assert.deepEqual(
     JSON.parse(original).files.map((m) => m.month),
     ['2026-12', '2027-01']

@@ -86,7 +86,7 @@ For an overall click-through rate, count distinct directory visitors who clicked
 
 The unlisted report lives at [cosmiccoding.com.au/analytics/](https://cosmiccoding.com.au/analytics/). Astro copies `astro-public/analytics/` to the static site. The report has its own HTML, omits the analytics tag and requests `noindex`. Anyone can download the session journeys and earlier versions from Git. Keep the original local report, Google credentials and raw GA exports outside the repository.
 
-The newest available month opens by default. The period selector applies to all four tabs. **All time** appears once there are multiple months. A session belongs to the date of its first observed event. Browser numbers deduplicate visits within the same export, including across months. They can change after a refresh. Saved map positions stay in the current browser.
+The date range applies to all four tabs. **Last 30 days** opens by default. Both **Last 7 days** and **Last 30 days** include the latest exported session date and stop at the start of available data. **All time** loads every month. **Custom range** includes both dates, so choosing the same date twice shows a single day. The report URL retains the selection. A session belongs to the date of its first observed event. Browser numbers deduplicate visits within the same export, including across months. They can change after a refresh. Saved map positions stay in the current browser.
 
 ### Daily refresh
 
@@ -94,7 +94,7 @@ The newest available month opens by default. The period selector applies to all 
 
 - `scripts/analytics/sessions.sql` reads daily GA4 tables from 21 December 2026 onwards. Recomputing the full snapshot incorporates late events and keeps browser counts consistent across months. The query has a 1 GiB billing limit per run. Revisit the scan window if it approaches that limit.
 - `scripts/analytics/export.mjs` selects fields for the report and resolves historical artist destinations using `artists.json`. It writes monthly JSON with one session per line. Raw visitor and session IDs, full destination URLs and arbitrary event parameters stay out of the files.
-- The workflow commits changed months and their manifest, then calls the Pages workflow directly. Unchanged results skip both steps. The date on the report shows the last session day in the selection. Map guide shows the last changed export time.
+- The workflow commits changed months and their manifest, then calls the Pages workflow directly. Unchanged results skip both steps. The header shows the selected dates. Map guide shows the last changed export time.
 - If data looks stale, check the latest workflow and Pages jobs, then check the available daily tables in BigQuery. Rerun **Refresh analytics** once a missing table arrives. Failed queries or incomplete exports leave the previous deployment available.
 
 The catalogue in `astro-public/analytics/catalogue.json` supplies review metadata, quiz rules and initial map positions. It is a snapshot. Update it when changing the quiz or catalogue. Incoming page visits and clicks still appear for new titles using their slugs until metadata is added.

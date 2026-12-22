@@ -3,9 +3,20 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { periodFor } from '../../astro-public/analytics/period.js';
+
+test('date presets include the last exported day across year and leap-day boundaries', () => {
+  const select = (through, range) =>
+    periodFor([{ month: '2023-12', from: '20231210', through }], new URLSearchParams({ range }));
+  assert.equal(select('20240104', '7d').from, '20231229');
+  assert.equal(select('20240301', '30d').from, '20240201');
+  assert.equal(select('20240301', '7d').from, '20240224');
+  assert.equal(select('20231211', '30d').from, '20231210');
+  assert.equal(select('20240301', 'all').from, '20231210');
+});
 
 // Serve the static files and two tiny, overlapping monthly cohorts without contacting the live site.
-test('the unlisted report loads the latest month, replays exits and deduplicates browsers across months', async (t) => {
+test('the shared reporting period updates all four tabs and deduplicates browsers across months', async (t) => {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1369, height: 930 } });
@@ -36,7 +47,7 @@ test('the unlisted report loads the latest month, replays exits and deduplicates
     const day = month.replace('-', '') + '25';
     const body = JSON.stringify([{ day, browser_no: 7, device: 'mobile', channel: 'Direct', engaged: true, journey }]);
     months.set('data/' + month + '.json', body);
-    return { month, through: day, sessions: 1, digest: digest(body) };
+    return { month, from: day, through: day, sessions: 1, digest: digest(body) };
   });
   let damage = false;
   await page.route('**/*', async (route) => {
@@ -56,14 +67,26 @@ test('the unlisted report loads the latest month, replays exits and deduplicates
   await page.goto(base);
   await page.waitForSelector('#metrics b');
   assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/);
-  assert.equal(await page.locator('#range').inputValue(), '2027-01');
+  const choose = async (preset) => {
+    await page.click('#range');
+    await page.click('[data-range="' + preset + '"]');
+    await page.waitForFunction((value) => new URL(location.href).searchParams.get('range') === value, preset);
+  };
+  const custom = async (from, to) => {
+    await page.click('#range');
+    await page.fill('#dateFrom', from);
+    await page.fill('#dateTo', to);
+    await page.click('#periodPicker [type=submit]');
+  };
+  assert.equal(await page.locator('#rangeLabel').textContent(), 'Last 30 days');
+  assert.equal(await page.locator('#stamp').textContent(), '27 Dec 2026 – 25 Jan 2027');
   assert.equal(await page.locator('#hits').textContent(), '3 outbound clicks');
   await page.click('#animate');
   await page.click('#stop');
   await page.click('#ctrTab');
   await page.waitForSelector('#ctr table');
-  await page.selectOption('#range', 'all');
-  await page.waitForURL('**/?month=all#ctr');
+  await choose('all');
+  await page.waitForURL('**/?range=all#ctr');
   await page.waitForSelector('#ctr table');
   assert.deepEqual(await page.locator('#ctr .stats b').allTextContents(), ['1', '1', '100%']);
   await page.click('#homeTab');
@@ -79,6 +102,30 @@ test('the unlisted report loads the latest month, replays exits and deduplicates
     ),
     true
   );
+  await choose('7d');
+  assert.equal(await page.locator('#stamp').textContent(), '19 Jan 2027 – 25 Jan 2027');
+  assert.equal(await page.locator('#hits').textContent(), '3 outbound clicks');
+  await page.click('#artistsTab');
+  await custom('2027-01-24', '2027-01-03');
+  assert.equal(await page.locator('#dateTo').evaluate((field) => field.validity.customError), true);
+  await page.click('#periodPicker .subtle');
+  assert.equal(await page.locator('#artistTotal td:last-child').textContent(), '1');
+  await custom('2026-12-25', '2027-01-25');
+  assert.equal(await page.locator('#artistTotal td:last-child').textContent(), '2');
+  await page.click('#homeTab');
+  await custom('2026-12-25', '2026-12-25');
+  assert.equal(await page.locator('#stamp').textContent(), '25 Dec 2026');
+  assert.deepEqual(await page.locator('#homeRows tr:last-child td').allTextContents(), ['1', '1', '1', '100.0%']);
+  await page.reload();
+  await page.waitForSelector('#homeRows tr');
+  assert.equal(await page.locator('#rangeLabel').textContent(), 'Custom range');
+  await custom('2026-12-26', '2027-01-24');
+  await page.waitForSelector('#noSessions');
+  assert.deepEqual(await page.locator('#ctr .stats b').allTextContents(), ['0', '0', '—']);
+  await page.click('#mapTab');
+  assert.equal(await page.locator('#metrics b').first().textContent(), '0');
+  await choose('30d');
+  assert.equal(await page.locator('#metrics b').first().textContent(), '1');
   assert.deepEqual(errors, []);
   damage = true;
   await page.reload();

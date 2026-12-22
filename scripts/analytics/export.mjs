@@ -137,7 +137,7 @@ export async function publish(rows, dir) {
     const body = '[\n' + sessions.map((s) => JSON.stringify(s)).join(',\n') + '\n]\n';
     const digest = createHash('sha256').update(body).digest('hex');
     output.set(month + '.json', body);
-    files.push({ month, sessions: sessions.length, through: sessions.at(-1).day, digest });
+    files.push({ month, sessions: sessions.length, from: sessions[0].day, through: sessions.at(-1).day, digest });
   }
   const index = resolve(dir, 'manifest.json');
   const previous = await readFile(index, 'utf8')
