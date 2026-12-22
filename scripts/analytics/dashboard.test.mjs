@@ -17,7 +17,7 @@ test('date presets include the last exported day across year and leap-day bounda
 });
 
 // Serve the static files and two tiny, overlapping monthly cohorts without contacting the live site.
-async function openDashboard(t) {
+async function openDashboard(t, query = '') {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1369, height: 930 } });
@@ -90,7 +90,7 @@ async function openDashboard(t) {
       ],
     });
   });
-  await page.goto(base);
+  await page.goto(base + query);
   await page.waitForSelector('#metrics b');
   return {
     page,
@@ -102,7 +102,7 @@ async function openDashboard(t) {
 }
 
 test('outbound orbits follow their icons through zoom, pan and resize', async (t) => {
-  const { page, errors } = await openDashboard(t);
+  const { page, errors } = await openDashboard(t, '?quality=all');
   async function checkOrbits() {
     const offsets = await page.locator('#map .node canvas').evaluateAll((surfaces) =>
       surfaces.map((surface) => {
@@ -144,7 +144,7 @@ test('outbound orbits follow their icons through zoom, pan and resize', async (t
 });
 
 test('the shared reporting period updates all five tabs and deduplicates browsers across months', async (t) => {
-  const { page, errors, damageExport } = await openDashboard(t);
+  const { page, errors, damageExport } = await openDashboard(t, '?quality=all');
   assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/);
   const choose = async (preset) => {
     await page.click('#range');
@@ -165,7 +165,7 @@ test('the shared reporting period updates all five tabs and deduplicates browser
   await page.click('#ctrTab');
   await page.waitForSelector('#ctr table');
   await choose('all');
-  await page.waitForURL('**/?range=all#ctr');
+  await page.waitForURL('**/?quality=all&range=all#ctr');
   await page.waitForSelector('#ctr table');
   assert.deepEqual(await page.locator('#ctr .stats b').allTextContents(), ['1', '1', '100%']);
   await page.click('#discoveryTab');
@@ -226,9 +226,14 @@ test('the shared reporting period updates all five tabs and deduplicates browser
 
 test('traffic quality follows the date range across all tabs without renumbering replays', async (t) => {
   const { page, errors } = await openDashboard(t);
+  // Only the flagged January session falls inside the default 30 days.
+  assert.equal(await page.locator('#qualityFilter').inputValue(), 'human');
+  assert.equal(await page.locator('#metrics b').first().textContent(), '0');
   await page.click('#range');
   await page.click('[data-range="all"]');
   await page.waitForURL('**/?range=all');
+  assert.equal(await page.locator('#metrics b').first().textContent(), '1');
+  assert.match(await page.locator('#session option').last().textContent(), /#1 ·/);
   await page.selectOption('#qualityFilter', 'flagged');
   assert.equal(await page.locator('#metrics b').first().textContent(), '1');
   assert.match(await page.locator('#session option').last().textContent(), /#2 · Flagged/);
@@ -239,6 +244,7 @@ test('traffic quality follows the date range across all tabs without renumbering
   await page.waitForSelector('#sourceRows');
   assert.equal(await page.locator('#qualityFilter').inputValue(), 'flagged');
   await page.selectOption('#qualityFilter', 'human');
+  assert.equal(new URL(page.url()).searchParams.has('quality'), false);
   assert.equal(await page.locator('#qualityRows').textContent(), 'No flagged sessions in this selection.');
   await page.click('#range');
   await page.click('[data-range="7d"]');
@@ -253,6 +259,10 @@ test('traffic quality follows the date range across all tabs without renumbering
   await page.click('#mapTab');
   assert.equal(await page.locator('#metrics b').first().textContent(), '0');
   await page.selectOption('#qualityFilter', 'all');
+  assert.equal(new URL(page.url()).searchParams.get('quality'), 'all');
+  await page.reload();
+  await page.waitForSelector('#metrics b');
+  assert.equal(await page.locator('#qualityFilter').inputValue(), 'all');
   assert.equal(await page.locator('#metrics b').first().textContent(), '1');
   assert.deepEqual(errors, []);
 });

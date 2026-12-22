@@ -2508,11 +2508,11 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   let initial = true;
   const quality = $('qualityFilter');
   const preset = new URLSearchParams(location.search).get('quality');
-  if (['human', 'flagged'].includes(preset)) quality.value = preset;
+  quality.value = ['all', 'flagged'].includes(preset) ? preset : 'human';
   let currentRows, currentPeriod;
   quality.onchange = () => {
     const url = new URL(location.href);
-    if (quality.value === 'all') url.searchParams.delete('quality');
+    if (quality.value === 'human') url.searchParams.delete('quality');
     else url.searchParams.set('quality', quality.value);
     history.replaceState(null, '', url);
     render(currentRows, currentPeriod);

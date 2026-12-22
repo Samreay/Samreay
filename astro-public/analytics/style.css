@@ -1669,7 +1669,7 @@ header:has(+ #periodPicker:popover-open) #range,
   font-size: 12px;
   padding: 0 7px;
 }
-#qualityFilter:has(option:not([value='all']):checked) {
+#qualityFilter:has(option:not([value='human']):checked) {
   color: #c5b7ff;
   border-color: #7969af;
 }
