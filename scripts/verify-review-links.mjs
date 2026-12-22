@@ -236,6 +236,14 @@ try {
   await page.locator('.quiz-hud__choice').first().click();
   assert.ok((await events('flowchart_step')).at(-1).next_question);
   assert.equal((await events('page_view')).length, 1);
+  await page.goto('/reviews/book_of_the_dead/');
+  await page.locator('.branch-decision').first().click();
+  await page.locator('.quiz-hud').waitFor();
+  assert.equal((await events('quiz_start')).length, 1);
+  assert.equal(new URL(page.url()).searchParams.has('start'), false);
+  await page.reload();
+  await page.locator('.quiz-hud').waitFor();
+  assert.deepEqual(await events('quiz_start'), []);
   await page.goto('/reviews/flowchart/?book=b_cradle');
   await stayOnPage();
   await page.locator('.book-node a[href="/reviews/cradle/"]').press('Enter');

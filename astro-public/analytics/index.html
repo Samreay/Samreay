@@ -36,9 +36,21 @@
           ><button role="tab" aria-selected="false" aria-controls="myBooks" id="homeTab" data-icon="Reviews">
             My books
           </button>
+          <button role="tab" aria-selected="false" aria-controls="discovery" id="discoveryTab" data-icon="discovery">
+            Discovery
+          </button>
         </nav>
         <div class="group">
           <span id="stamp" aria-live="polite"></span>
+          <select
+            id="qualityFilter"
+            aria-label="Traffic quality across all tabs"
+            title="Filter all tabs by session quality"
+          >
+            <option value="all">All traffic</option>
+            <option value="human">Likely human</option>
+            <option value="flagged">Suspicious</option>
+          </select>
           <button id="range" popovertarget="periodPicker" aria-label="Reporting period">
             <svg
               width="16"
@@ -88,9 +100,128 @@
       <p role="alert" id="rangeError" hidden>
         Couldn’t load these dates. The previous range is still shown. Try again.
       </p>
-      <p role="status" id="noSessions" hidden>No sessions in this date range. Choose other dates to see traffic.</p>
+      <p role="status" id="noSessions" hidden>No sessions match these dates and traffic filter.</p>
 
       <div id="ctr" role="tabpanel" hidden></div>
+      <section id="discovery" role="tabpanel" aria-labelledby="discoveryTab" hidden>
+        <div class="panel">
+          <div class="row pad">
+            <h2>Review discovery</h2>
+            <label><input id="byPlacement" type="checkbox" /> Split by placement</label>
+          </div>
+          <div class="scroll">
+            <table aria-label="Review discovery sources">
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>CTR</th>
+                  <th>Visitors</th>
+                  <th>Clickers</th>
+                  <th>Views</th>
+                  <th>Outbound clicks</th>
+                </tr>
+              </thead>
+              <tbody id="sourceRows"></tbody>
+            </table>
+          </div>
+          <p class="pad">
+            CTR is the share of visitors who clicked a platform link on a review they opened from that source. Each
+            source counts a browser once. The most recent internal link to that book gets credit if the review loads
+            within two minutes in the same session. Landing uses the initial page’s channel. Other unmatched visits are
+            unattributed.<span id="unmatched"></span>
+          </p>
+        </div>
+        <div class="panel">
+          <div class="row pad">
+            <h2>Quiz funnel</h2>
+            <small id="quizTotals"></small>
+          </div>
+          <p class="pad" id="quizPending">No tracked starts in this selection. Earlier exports include answers only.</p>
+          <div id="quizFunnel"></div>
+          <div id="quizDetails">
+            <p class="pad">
+              <span id="meanSteps"></span> Each restart opens another attempt. Going back can reveal more books in one
+              attempt. The funnel counts each stage once per attempt and excludes restored links without a start.
+            </p>
+            <div class="quizGrid">
+              <section>
+                <h2 class="pad">Question drop-off</h2>
+                <div class="scroll">
+                  <table aria-label="Question drop-off">
+                    <thead>
+                      <tr>
+                        <th>Question</th>
+                        <th>Shown</th>
+                        <th>Answered</th>
+                        <th>Stops</th>
+                        <th>Stop rate</th>
+                      </tr>
+                    </thead>
+                    <tbody id="questionRows"></tbody>
+                  </table>
+                </div>
+                <p class="pad">A stop is the last open question in an attempt that ended without a result.</p>
+              </section>
+              <section>
+                <h2 class="pad">Recommended books</h2>
+                <div class="scroll">
+                  <table aria-label="Recommended books">
+                    <thead>
+                      <tr>
+                        <th>Book</th>
+                        <th>Results</th>
+                        <th>Followed</th>
+                        <th>CTR</th>
+                      </tr>
+                    </thead>
+                    <tbody id="recommendationRows"></tbody>
+                  </table>
+                </div>
+                <p class="pad">
+                  Followed counts results where the reader clicked the cover or review button at least once.
+                </p>
+              </section>
+            </div>
+          </div>
+        </div>
+        <details class="panel">
+          <summary class="pad">Traffic quality <span id="qualitySummary"></span></summary>
+          <p class="pad">
+            Scores of 3 or more flag sessions for inspection. The filter applies to every tab. Flagged sessions can
+            include real readers. Session numbers match the traffic map for this selection.
+          </p>
+          <div class="scroll">
+            <table aria-label="Flagged sessions">
+              <thead>
+                <tr>
+                  <th>Session</th>
+                  <th>Score</th>
+                  <th>Page loads</th>
+                  <th>Clicks</th>
+                  <th>Signals</th>
+                </tr>
+              </thead>
+              <tbody id="qualityRows"></tbody>
+            </table>
+          </div>
+          <div class="pad scoring">
+            <strong>Each matching pattern adds 3 points</strong>
+            <ul>
+              <li>At least 20 page loads with 75% of the gaps under one second</li>
+              <li>At least 12 answers with 75% of the gaps under 0.4 seconds</li>
+              <li>At least 25 distinct reviews without review activity</li>
+              <li>At least 100 page loads without review activity or quiz answers</li>
+              <li>At least 200 answers and three or more answers per distinct question on average</li>
+            </ul>
+            Review activity means input, 15 seconds of focused reading or an outbound click. Reaching 100 page loads
+            adds 1 point on its own.
+          </div>
+          <p class="pad">
+            Page loads count a path once per GA4 page ID in a session. Reloads with new IDs and views without IDs still
+            count. Raw GA4 totals can include URL changes during a quiz or search.
+          </p>
+        </details>
+      </section>
       <section id="artists" role="tabpanel" hidden>
         <div class="stats" id="artistStats"></div>
         <div class="panel">

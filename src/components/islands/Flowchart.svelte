@@ -268,6 +268,9 @@
   function _updateUrl(path: string[], bookId?: string): void {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
+    // The review inset starts a new quiz. Consume its flag so reloads and
+    // shared result URLs restore the path without counting another start.
+    if (url.searchParams.get('start') === 'review') url.searchParams.delete('start');
     if (path.length > 0) {
       url.searchParams.set('path', path.join(','));
     } else {
@@ -373,6 +376,12 @@
       if (ids.length > 0) {
         // Defer until after xyflow mounts so setCenter is available.
         setTimeout(() => {
+          if (quizMode) return;
+          if (initialParams.get('start') === 'review' && ids.length === 1 &&
+              initialNodes.some(node => node.id === ids[0] && node.type !== 'book')) {
+            enterQuiz(ids[0]);
+            return;
+          }
           quizMode = true;
           quizPanDisabled = true;
           quizPath = ids;

@@ -1,4 +1,5 @@
 import { setupPeriod } from './period.js';
+import { showDiscovery, suspicious } from './discovery.js';
 import { attachCTR } from './reviews.js';
 
 async function fetchJSON(path, digest) {
@@ -103,6 +104,9 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     return {
       id: i + 1,
       day: r.day,
+      score: r.score ?? 0,
+      reasons: r.reasons ?? [],
+      rawViews: r.raw_views ?? views,
       device: r.device,
       channel: r.channel,
       browser: r.browser_no,
@@ -122,8 +126,8 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         .map((s) => new Option(display(s), s))
     );
   }
-  function init(rows) {
-    data = rows.map(session);
+  function init(sessions) {
+    data = sessions;
     $('start')
       .querySelectorAll('optgroup')
       .forEach((group) => group.remove());
@@ -174,6 +178,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     focus = null,
     player = null;
   const paths = {
+    discovery: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16 8l-2.5 5.5L8 16l2.5-5.5Z',
     map: 'M6 7l11 5M6 17l11-5 M6 4a3 3 0 1 0 .1 0 M6 14a3 3 0 1 0 .1 0M18 9a3 3 0 1 0 .1 0',
     bars: 'M4 20V10h3v10z M11 20V4h3v16z M18 20V13h3v7z',
     upload: 'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
@@ -505,6 +510,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     return (
       '#' +
       s.id +
+      (suspicious(s) ? ' · Flagged' : '') +
       ' · ' +
       steps +
       (clicks === 1 ? ' · ' + pretty(s.clicks[0].platform) : clicks ? ' · ' + clicks + ' clicks' : '')
@@ -2278,7 +2284,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     for (let copy = 0; copy < factor; copy++) {
       let cursor = 0;
       for (const t of clips) {
-        const seed = t.s.id + copy * (data.length + 1);
+        const seed = t.s.id + copy * (currentRows.length + 1);
         const base = (spread * starts.get(t.track[0].node)) / Math.max(1, starts.size - 1);
         const duration = stepMs * (copy === 0 ? 1 : 0.86 + 0.28 * variation(seed, 'pace'));
         const jitter = variation(seed, 'start' + t.index);
@@ -2500,11 +2506,30 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   const refreshCTR = attachCTR(page, books);
   const target = tabs.find((t) => t.getAttribute('aria-controls') === location.hash.slice(1));
   let initial = true;
-  return (rows, period) => {
-    init(rows);
-    refreshCTR(data, period);
-    $('noSessions').hidden = rows.length !== 0;
+  const quality = $('qualityFilter');
+  const preset = new URLSearchParams(location.search).get('quality');
+  if (['human', 'flagged'].includes(preset)) quality.value = preset;
+  let currentRows, currentPeriod;
+  quality.onchange = () => {
+    const url = new URL(location.href);
+    if (quality.value === 'all') url.searchParams.delete('quality');
+    else url.searchParams.set('quality', quality.value);
+    history.replaceState(null, '', url);
+    render(currentRows, currentPeriod);
+  };
+  return render;
+  function render(rows, period) {
+    currentRows = rows;
+    currentPeriod = period;
+    // Keep replay numbers stable while switching traffic filters.
+    const sessions = rows.map(session);
+    const filtered =
+      quality.value === 'all' ? sessions : sessions.filter((s) => suspicious(s) === (quality.value === 'flagged'));
+    init(filtered);
+    refreshCTR(data, period + ' · ' + quality.selectedOptions[0].text);
+    showDiscovery(data, { esc, fmt, pct, title, questions });
+    $('noSessions').hidden = filtered.length !== 0;
     if (initial && target) tab(target.getAttribute('aria-controls'));
     initial = false;
-  };
+  }
 }

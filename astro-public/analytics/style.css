@@ -1662,3 +1662,256 @@ header:has(+ #periodPicker:popover-open) #range,
     padding: 0 3px;
   }
 }
+
+/* Date and traffic controls stay available on every tab. */
+#qualityFilter {
+  height: 31px;
+  font-size: 12px;
+  padding: 0 7px;
+}
+#qualityFilter:has(option:not([value='all']):checked) {
+  color: #c5b7ff;
+  border-color: #7969af;
+}
+#discovery {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+#discovery .panel {
+  margin-bottom: 0;
+  min-width: 0;
+}
+#discovery h2 {
+  font-size: 16px;
+}
+#discovery label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#byPlacement {
+  height: 15px;
+  width: 15px;
+  accent-color: var(--purple);
+}
+#discovery :is(td, th):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#discovery tbody th {
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+}
+#discovery tbody tr:hover {
+  background: #222838;
+}
+#discovery .quizGrid td:last-child,
+#sourceRows td:nth-child(2) {
+  color: var(--mint);
+}
+#discovery :is(#qualityRows, #questionRows, #recommendationRows) th {
+  white-space: normal;
+  min-width: 145px;
+}
+#discovery .muted,
+#discovery #qualityRows td:last-child {
+  color: var(--muted);
+}
+#discovery p {
+  line-height: 1.6;
+  border-top: 1px solid var(--line);
+}
+#discovery summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+#qualitySummary {
+  color: var(--muted);
+  margin-left: 12px;
+  font-size: 12px;
+  font-weight: 400;
+}
+#quizFunnel,
+.quizGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#quizFunnel {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  padding: 2px 20px 18px;
+  color: var(--purple);
+  font-size: 12px;
+}
+#quizFunnel b {
+  display: inline-block;
+  color: var(--ink);
+  font-size: 24px;
+  margin: 5px 5px 5px 0;
+}
+#quizFunnel small,
+#quizFunnel meter {
+  display: block;
+}
+#quizFunnel meter {
+  width: 100%;
+  accent-color: currentColor;
+  height: 10px;
+}
+#quizFunnel meter::-webkit-meter-bar {
+  background: #292c3a;
+  border: none;
+}
+#quizFunnel meter::-webkit-meter-optimum-value {
+  background: currentColor;
+}
+#quizFunnel meter::-moz-meter-bar {
+  background: currentColor;
+}
+#quizFunnel > div:last-child {
+  color: var(--mint);
+}
+.quizGrid {
+  border-top: 1px solid var(--line);
+}
+.quizGrid section {
+  min-width: 0;
+}
+.quizGrid section + section {
+  border-left: 1px solid var(--line);
+}
+.quizGrid .scroll {
+  max-height: 420px;
+}
+.quizGrid thead {
+  position: sticky;
+  top: 0;
+}
+@media (max-width: 1440px) {
+  .wrap header nav {
+    gap: 10px;
+  }
+  .wrap header {
+    gap: 14px;
+  }
+  .wrap header nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 1200px) {
+  .wrap header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .quizGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quizGrid section + section {
+    border-top: 1px solid var(--line);
+    border-left: none;
+  }
+}
+@media (min-width: 681px) and (max-width: 1090px) {
+  .wrap header #stamp,
+  .wrap:has(#traffic:not([hidden])) header #stamp {
+    display: none;
+  }
+  .wrap header .brand {
+    display: none;
+  }
+  .wrap header nav button {
+    font-size: 12px;
+    padding: 0;
+  }
+  .wrap header > .group {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .wrap header nav {
+    gap: 9px;
+  }
+}
+@media (max-width: 750px) {
+  #range svg:first-child,
+  .wrap header #stamp:before {
+    display: none;
+  }
+  #qualityFilter,
+  #range {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  #qualityFilter {
+    max-width: 104px;
+  }
+}
+@media (max-width: 680px) {
+  .wrap header nav button,
+  .wrap:has(#traffic:not([hidden])) header nav button {
+    font-size: clamp(10px, 2.75vw, 12px);
+  }
+  .wrap header nav {
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .wrap header > .group {
+    flex-wrap: nowrap;
+  }
+  .wrap header #stamp,
+  .wrap:has(#traffic:not([hidden])) header #stamp {
+    font-size: 10px;
+    max-width: 120px;
+  }
+  #discovery .scroll tr > :first-child {
+    position: sticky;
+    left: 0;
+    max-width: 36vw;
+    white-space: normal;
+    background: var(--surface);
+  }
+  #discovery .scroll thead tr > :first-child {
+    background: #181c28;
+  }
+  #quizFunnel {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  #qualitySummary {
+    display: block;
+    margin: 6px 0 0;
+  }
+  #discovery .pad {
+    padding: 12px;
+  }
+  #discovery th,
+  #discovery td {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+}
+#discovery details p {
+  max-width: none;
+  margin: 0;
+}
+#discovery .scoring {
+  border-top: 1px solid var(--line);
+  line-height: 1.6;
+}
+#discovery .scoring strong {
+  color: var(--ink);
+}
+#discovery .scoring ul {
+  padding-left: 18px;
+  margin: 6px 0;
+}
+@media (max-width: 340px) {
+  .wrap header nav {
+    gap: 2px;
+  }
+}

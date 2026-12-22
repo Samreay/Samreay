@@ -67,7 +67,7 @@ const trail = skippedChoices > 0 ? [route[0], ...route.slice(-2)] : route;
         <>
           <a
             class="decision-node branch-decision no-under"
-            href={`/reviews/flowchart/?path=${encodeURIComponent(node.id)}`}
+            href={`/reviews/flowchart/?path=${encodeURIComponent(node.id)}&start=review`}
             style={`--decision-accent: ${EDGE_PALETTE[node.color ?? 'gray'].line}`}
           >
             <span class="decision-node__prompt">{node.prompt}</span>

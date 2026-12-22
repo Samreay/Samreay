@@ -326,7 +326,7 @@ export function attachCTR(page, books) {
       return result;
     }
     report = { all: make(false), engaged: make(true) };
-    $('period').textContent = 'BigQuery · ' + period + ' · All sessions in the selected period';
+    $('period').textContent = 'BigQuery · ' + period;
     showAudience();
   };
 }

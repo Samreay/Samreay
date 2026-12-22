@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { discoverySummary } from '../../astro-public/analytics/discovery.js';
 import { periodFor } from '../../astro-public/analytics/period.js';
 
 test('date presets include the last exported day across year and leap-day boundaries', () => {
@@ -32,6 +33,18 @@ async function openDashboard(t) {
     const journey = [
       { ms: 0, event: 'page_view', path: '/', home_tracked: true },
       { ms: 20, event: 'home_book_click', path: '/', home_book_title: 'Sovereign', book_volume: 6 },
+      { ms: 22, event: 'quiz_start', question: 'd_start', doc: 2 },
+      { ms: 23, event: 'flowchart_step', question: 'd_start', answer: 'Yes', step: 1, doc: 2 },
+      { ms: 24, event: 'quiz_complete', book: 'gifted', doc: 2 },
+      { ms: 25, event: 'quiz_result_click', book: 'gifted', doc: 2 },
+      {
+        ms: 26,
+        event: 'review_discovery',
+        book: 'gifted',
+        discovery_source: 'flowchart_quiz',
+        placement: 'cover',
+        doc: 2,
+      },
       { ms: 30, event: 'page_view', path },
       { ms: 40, event: 'review_outbound_click', path, book: 'gifted', platform: 'amazon', position: 'summary' },
       { ms: 50, event: 'page_view', path: '/artists/' },
@@ -45,7 +58,20 @@ async function openDashboard(t) {
       },
     ];
     const day = month.replace('-', '') + '25';
-    const body = JSON.stringify([{ day, browser_no: 7, device: 'mobile', channel: 'Direct', engaged: true, journey }]);
+    const flagged = month === '2027-01';
+    const body = JSON.stringify([
+      {
+        day,
+        browser_no: 7,
+        device: 'mobile',
+        channel: 'Direct',
+        engaged: true,
+        journey,
+        raw_views: 5,
+        score: flagged ? 3 : 0,
+        reasons: flagged ? ['quiz_loops'] : [],
+      },
+    ]);
     months.set('data/' + month + '.json', body);
     return { month, from: day, through: day, sessions: 1, digest: digest(body) };
   });
@@ -117,7 +143,7 @@ test('outbound orbits follow their icons through zoom, pan and resize', async (t
   assert.deepEqual(errors, []);
 });
 
-test('the shared reporting period updates all four tabs and deduplicates browsers across months', async (t) => {
+test('the shared reporting period updates all five tabs and deduplicates browsers across months', async (t) => {
   const { page, errors, damageExport } = await openDashboard(t);
   assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/);
   const choose = async (preset) => {
@@ -142,6 +168,18 @@ test('the shared reporting period updates all four tabs and deduplicates browser
   await page.waitForURL('**/?range=all#ctr');
   await page.waitForSelector('#ctr table');
   assert.deepEqual(await page.locator('#ctr .stats b').allTextContents(), ['1', '1', '100%']);
+  await page.click('#discoveryTab');
+  assert.deepEqual(await page.locator('#sourceRows tr > *').allTextContents(), [
+    'Flowchart quiz',
+    '100.0%',
+    '1',
+    '1',
+    '2',
+    '2',
+  ]);
+  assert.deepEqual(await page.locator('#quizFunnel b').allTextContents(), ['2', '2', '2', '2']);
+  await page.click('#byPlacement');
+  assert.match(await page.locator('#sourceRows th').innerText(), /cover/);
   await page.click('#homeTab');
   assert.deepEqual(await page.locator('#homeRows tr:last-child td').allTextContents(), ['1', '2', '2', '100.0%']);
   await page.click('#artistsTab');
@@ -184,4 +222,103 @@ test('the shared reporting period updates all four tabs and deduplicates browser
   await page.reload();
   await page.waitForSelector('#loading a');
   assert.equal(await page.locator('#metrics').isVisible(), false);
+});
+
+test('traffic quality follows the date range across all tabs without renumbering replays', async (t) => {
+  const { page, errors } = await openDashboard(t);
+  await page.click('#range');
+  await page.click('[data-range="all"]');
+  await page.waitForURL('**/?range=all');
+  await page.selectOption('#qualityFilter', 'flagged');
+  assert.equal(await page.locator('#metrics b').first().textContent(), '1');
+  assert.match(await page.locator('#session option').last().textContent(), /#2 · Flagged/);
+  await page.click('#discoveryTab');
+  await page.click('#discovery summary');
+  assert.match(await page.locator('#qualityRows').innerText(), /Repeated quiz traversal/);
+  await page.reload();
+  await page.waitForSelector('#sourceRows');
+  assert.equal(await page.locator('#qualityFilter').inputValue(), 'flagged');
+  await page.selectOption('#qualityFilter', 'human');
+  assert.equal(await page.locator('#qualityRows').textContent(), 'No flagged sessions in this selection.');
+  await page.click('#range');
+  await page.click('[data-range="7d"]');
+  await page.waitForSelector('#noSessions');
+  assert.equal(await page.locator('#quizFunnel').isVisible(), false);
+  await page.click('#artistsTab');
+  assert.equal(await page.locator('#artistTotal td:last-child').textContent(), '0');
+  await page.click('#homeTab');
+  assert.equal(await page.locator('#homeTotal td').first().textContent(), '—');
+  await page.click('#ctrTab');
+  assert.equal(await page.locator('#ctr .stats b').first().textContent(), '0');
+  await page.click('#mapTab');
+  assert.equal(await page.locator('#metrics b').first().textContent(), '0');
+  await page.selectOption('#qualityFilter', 'all');
+  assert.equal(await page.locator('#metrics b').first().textContent(), '1');
+  assert.deepEqual(errors, []);
+});
+
+test('attribution matches the loaded book and document, expires and stays in-session', () => {
+  const link = { ms: 1, event: 'review_discovery', discovery_source: 'related_reviews', book: 'a' };
+  const view = { ms: 4, event: 'page_view', path: '/reviews/a/', doc: 2 };
+  const click = { ms: 8, event: 'review_outbound_click', book: 'a', doc: 2 };
+  const session = (ev) => ({ browser: 42, channel: 'Organic Search', ev });
+  const result = discoverySummary([
+    session([
+      link,
+      { ...view, ms: 2, path: '/reviews/b/', doc: 1 },
+      view,
+      { ...view, ms: 5, doc: 3 },
+      click,
+      click,
+      { ...click, doc: 4 },
+    ]),
+    session([link]),
+    session([view, { ...click, doc: 3 }]),
+    session([{ ...view, ms: 0, path: '/' }, link, { ...view, ms: 120002 }]),
+  ]);
+  const src = (key) => result.sources.find((r) => r.key === key);
+  assert.equal(src('related_reviews').views, 1);
+  assert.equal(src('related_reviews').clickers.size, 1);
+  assert.equal(src('related_reviews').clicks, 2);
+  assert.equal(src('Unattributed').views, 2);
+  assert.equal(src('Landing · Organic Search').views, 2);
+  assert.equal(result.unmatched, 2);
+});
+
+test('quiz funnel separates attempts, backtracking, abandoned questions and restored tabs', () => {
+  const start = { event: 'quiz_start', question: 'a', doc: 1 };
+  const answer = { event: 'flowchart_step', question: 'a', doc: 1 };
+  const result = { event: 'quiz_complete', book: 'book', doc: 1 };
+  const click = { event: 'quiz_result_click', book: 'book', doc: 1 };
+  const report = discoverySummary([
+    {
+      ev: [
+        start,
+        answer,
+        result,
+        click,
+        click,
+        { ...start, event: 'quiz_back' },
+        answer,
+        result,
+        { ...start, event: 'quiz_restart' },
+        { ...answer, next_question: 'b' },
+        { ...answer, doc: 2 },
+        { ...result, doc: 2 },
+        { ...click, doc: 2 },
+      ],
+    },
+  ]);
+  assert.deepEqual(report.quiz, {
+    starts: 2,
+    answered: 2,
+    completed: 1,
+    clicked: 1,
+    backs: 1,
+    restarts: 1,
+    steps: 1,
+    answers: 4,
+  });
+  assert.deepEqual(report.books, [{ book: 'book', shown: 2, clicked: 1 }]);
+  assert.deepEqual(report.questions[0], { id: 'b', shown: 1, answered: 0, stops: 1 });
 });
