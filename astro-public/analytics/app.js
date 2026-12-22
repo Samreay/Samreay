@@ -1960,10 +1960,9 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     return at;
   }
 
-  // All animation is separate from the measured graph. A single transparent
-  // layer batches swarms, including repeated paths and their outbound arrivals.
-  const canvas = $('fireflies'),
-    ctx = canvas.getContext('2d');
+  // Travelling fireflies share the map overlay. After arrival each cloud
+  // moves with its SVG node, even while the browser composites a zoom.
+  const ctx = $('fireflies').getContext('2d');
   const sprites = new Map();
   function sprite(c, orbital = false) {
     const key = orbital ? c + '-orbit' : c;
@@ -2008,26 +2007,48 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       return sprite('#' + rgb.join(''), true);
     });
   }
-  function glint(tile, x, y, r, alpha) {
-    if (x < -r || y < -r || x > W + r || y > H + r || alpha <= 0.003) return;
-    ctx.globalAlpha = Math.min(alpha, 1);
-    ctx.drawImage(tile, x - r, y - r, r * 2, r * 2);
+  function glint(tile, x, y, r, alpha, layer = ctx) {
+    if (alpha <= 0.003 || (layer === ctx && (x < -r || y < -r || x > W + r || y > H + r))) return;
+    layer.globalAlpha = Math.min(alpha, 1);
+    layer.drawImage(tile, x - r, y - r, r * 2, r * 2);
   }
-  function clearLayer() {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  function clearLayer(layer = ctx) {
+    layer.setTransform(1, 0, 0, 1, 0, 0);
+    layer.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
   }
-  function prepareLayer() {
+  function prepareLayer(layer, width, height, centred = false) {
+    const surface = layer.canvas;
     const ratio = Math.min(2, devicePixelRatio || 1);
-    const w = Math.round(W * ratio),
-      h = Math.round(H * ratio);
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    const w = Math.round(width * ratio),
+      h = Math.round(height * ratio);
+    if (surface.width !== w || surface.height !== h) {
+      surface.width = w;
+      surface.height = h;
     }
-    clearLayer();
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.globalCompositeOperation = 'source-over';
+    clearLayer(layer);
+    layer.setTransform(w / width, 0, 0, h / height, centred ? w / 2 : 0, centred ? h / 2 : 0);
+  }
+  function attachOrbit(node, cloud) {
+    if (!cloud.layer) {
+      const holder = document.createElementNS(svg.namespaceURI, 'foreignObject');
+      holder.setAttribute('pointer-events', 'none');
+      holder.setAttribute('aria-hidden', 'true');
+      const surface = document.createElement('canvas');
+      surface.style.cssText = 'display:block;width:100%;height:100%';
+      holder.append(surface);
+      cloud.holder = holder;
+      cloud.layer = surface.getContext('2d');
+    }
+    // The icon is at (0, 0) in this group. Both inherit the same translation
+    // and inverse scale, so orbit radii stay in screen pixels at any zoom.
+    const { holder } = cloud;
+    const half = Math.ceil(cloud.extent);
+    cloud.size = 2 * half;
+    holder.setAttribute('x', -half);
+    holder.setAttribute('y', -half);
+    holder.setAttribute('width', cloud.size);
+    holder.setAttribute('height', cloud.size);
+    if (holder.parentNode !== node.el) node.el.append(holder);
   }
   // Keep the same gravity scale, but soften the tangential speed near
   // the icon. The offset is in screen pixels, just like the orbit radius.
@@ -2100,6 +2121,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       const outer = Math.min(desired, Math.max(inner + 6, available));
       c.scale = Math.max(0.62, outer / desired) * (localOutlet(node) ? 0.65 : 1);
       c.extent = outer + 9;
+      attachOrbit(node, c);
       for (const a of c.arrivals) {
         a.radius = Math.sqrt(inner * inner + a.depth * (outer * outer - inner * inner));
         a.omega = (orbitSpeed * Math.sqrt(orbitMu / (a.radius + orbitSoftening))) / a.radius;
@@ -2110,7 +2132,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   }
   // The incoming light and its permanent marker share this renderer. At the
   // join their position, clockwise velocity, colour, pulse and trail agree.
-  function drawOrbit(p, node, c, a, angle, count, rate, incoming = null) {
+  function drawOrbit(p, c, a, angle, count, rate, incoming = null) {
     const mix = incoming?.mix ?? 1;
     const density = Math.min(1, Math.sqrt(count / 650));
     const pulse = 0.5 + 0.5 * Math.sin((p.clock / 1000) * (2.6 + a.flicker * 3.2) + a.phase);
@@ -2118,8 +2140,9 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     let opacity = (0.48 + 0.51 * pulse) * (1 - 0.27 * density) * (1 - 0.32 * a.fade);
     const dx = a.radius * Math.cos(angle),
       dy = a.radius * Math.sin(angle);
-    const x = incoming?.x ?? (node.x - ox) * zoom + dx;
-    const y = incoming?.y ?? (node.y - oy) * zoom + dy;
+    const layer = incoming ? ctx : c.layer;
+    const x = incoming?.x ?? dx;
+    const y = incoming?.y ?? dy;
     if (incoming) {
       r += (1 - mix) * (incoming.size - r);
       opacity += (1 - mix) * (incoming.opacity - opacity);
@@ -2134,7 +2157,8 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         x - dx + a.radius * Math.cos(theta),
         y - dy + a.radius * Math.sin(theta),
         r * (0.64 - 0.3 * f),
-        opacity * (0.42 - 0.36 * f) * mix
+        opacity * (0.42 - 0.36 * f) * mix,
+        layer
       );
     }
     if (incoming) {
@@ -2142,13 +2166,13 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       // Add the weighted sprites so the core stays bright through the crossfade.
       ctx.globalCompositeOperation = 'lighter';
     }
-    glint(a.light, x, y, r, opacity * mix);
+    glint(a.light, x, y, r, opacity * mix, layer);
     if (incoming) ctx.globalCompositeOperation = 'source-over';
   }
   function paintClouds(p) {
     let hits = 0;
     // Mask only travelling fireflies. Never erase a platform's orbit.
-    if (p.labelBoxes) {
+    if (!p.complete && p.labelBoxes) {
       ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = '#10131b';
       for (const [x, y, w, h, kind] of p.labelBoxes) {
@@ -2160,7 +2184,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     }
-    for (const [node, c] of p.clouds) {
+    for (const c of p.clouds.values()) {
       const previous = c.count;
       while (c.count < c.arrivals.length && c.arrivals[c.count].at <= p.t) c.count++;
       while (c.count > 0 && c.arrivals[c.count - 1].at > p.t) c.count--;
@@ -2185,10 +2209,11 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       c.lastT = p.t;
       c.elapsed = elapsed;
       c.seek = p.seek;
+      if (c.count || previous) prepareLayer(c.layer, c.size, c.size, true);
       for (let i = 0; i < c.count; i++) {
         const a = c.arrivals[i];
         const angle = a.entry + ((c.phaseTime - a.joinTime) / 1000) * a.omega;
-        drawOrbit(p, node, c, a, angle, c.count, rate);
+        drawOrbit(p, c, a, angle, c.count, rate);
       }
     }
     p.hits = hits;
@@ -2199,6 +2224,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     svg.classList.remove('replaying');
     if (player) {
       cancelAnimationFrame(player.frame);
+      for (const cloud of player.clouds.values()) cloud.holder.remove();
       clearLayer();
       player = null;
       highlight(null);
@@ -2296,8 +2322,9 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   function paint() {
     const p = player;
     if (!p) return;
-    prepareLayer();
     const complete = p.t >= p.duration;
+    if (!complete) prepareLayer(ctx, W, H);
+    else if (!p.complete) clearLayer();
     // Scrubbing to the end can complete the path one frame before it pauses.
     const overview = mapInteractive();
     if (p.complete !== complete || p.overview !== overview) {
@@ -2366,7 +2393,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         const x = (at.x - ox) * zoom,
           y = (at.y - oy) * zoom;
         if (mix > 0) {
-          drawOrbit(p, node, p.clouds.get(node), a, at.angle, a.rank, a.rate, { mix, x, y, size, opacity, tile });
+          drawOrbit(p, p.clouds.get(node), a, at.angle, a.rank, a.rate, { mix, x, y, size, opacity, tile });
         } else glint(tile, x, y, size, opacity * (!link && p.factor === 100 ? 0.68 : 1));
       }
     p.active = active;

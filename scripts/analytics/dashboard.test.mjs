@@ -16,7 +16,7 @@ test('date presets include the last exported day across year and leap-day bounda
 });
 
 // Serve the static files and two tiny, overlapping monthly cohorts without contacting the live site.
-test('the shared reporting period updates all four tabs and deduplicates browsers across months', async (t) => {
+async function openDashboard(t) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1369, height: 930 } });
@@ -66,6 +66,59 @@ test('the shared reporting period updates all four tabs and deduplicates browser
   });
   await page.goto(base);
   await page.waitForSelector('#metrics b');
+  return {
+    page,
+    errors,
+    damageExport: () => {
+      damage = true;
+    },
+  };
+}
+
+test('outbound orbits follow their icons through zoom, pan and resize', async (t) => {
+  const { page, errors } = await openDashboard(t);
+  async function checkOrbits() {
+    const offsets = await page.locator('#map .node canvas').evaluateAll((surfaces) =>
+      surfaces.map((surface) => {
+        const icon = surface.closest('.node').querySelector('.body').getBoundingClientRect();
+        const rect = surface.getBoundingClientRect();
+        const ctx = surface.getContext('2d');
+        const pixels = ctx.getImageData(0, 0, surface.width, surface.height);
+        if (!pixels.data.some((value) => value > 0)) throw new Error('Orbit is blank');
+        const { e, f } = ctx.getTransform();
+        const x = rect.x + (e * rect.width) / surface.width;
+        const y = rect.y + (f * rect.height) / surface.height;
+        return Math.hypot(x - icon.x - icon.width / 2, y - icon.y - icon.height / 2);
+      })
+    );
+    assert.equal(offsets.length, 3);
+    for (const offset of offsets) assert.ok(offset < 0.5, 'Orbit offset in pixels: ' + offset);
+  }
+  await checkOrbits();
+  await page.click('#plus');
+  await checkOrbits();
+  const map = await page.locator('#map').boundingBox();
+  await page.mouse.move(map.x + 30, map.y + 30);
+  await page.mouse.wheel(0, -420);
+  await page.waitForFunction(() => document.querySelector('#scale').textContent !== '140%');
+  await checkOrbits();
+  await page.mouse.down();
+  await page.mouse.move(map.x + 110, map.y + 50);
+  await page.mouse.up();
+  await checkOrbits();
+  await page.click('#minus');
+  await checkOrbits();
+  await page.selectOption('#layout', 'groups');
+  await page.setViewportSize({ width: 1075, height: 815 });
+  await page.click('#fit');
+  await checkOrbits();
+  await page.click('#stop');
+  assert.equal(await page.locator('#map .node canvas').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('the shared reporting period updates all four tabs and deduplicates browsers across months', async (t) => {
+  const { page, errors, damageExport } = await openDashboard(t);
   assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/);
   const choose = async (preset) => {
     await page.click('#range');
@@ -127,7 +180,7 @@ test('the shared reporting period updates all four tabs and deduplicates browser
   await choose('30d');
   assert.equal(await page.locator('#metrics b').first().textContent(), '1');
   assert.deepEqual(errors, []);
-  damage = true;
+  damageExport();
   await page.reload();
   await page.waitForSelector('#loading a');
   assert.equal(await page.locator('#metrics').isVisible(), false);
