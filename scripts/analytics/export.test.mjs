@@ -8,6 +8,9 @@ import { publish } from './export.mjs';
 const session = (day, events) => ({
   day,
   browser_no: '12',
+  raw_views: String(events.filter((e) => e.event === 'page_view').length),
+  reasons: '[]',
+  score: '0',
   device: 'desktop',
   channel: 'Direct',
   engaged: 'true',
@@ -82,4 +85,29 @@ test('maps historical artist links without double counting or exporting raw dest
   assert.equal(old.events, 1);
   assert.equal(old.journey[0].legacy, true);
   assert.deepEqual(current.journey, [tagged]);
+});
+
+test('retains flagged sessions, discovery and quiz context without raw identifiers', async (t) => {
+  const dir = await directory(t);
+  const path = '/reviews/flowchart/';
+  const events = [
+    { event: 'page_view' },
+    { event: 'quiz_start', question: 'd_start', step: 1 },
+    { event: 'flowchart_step', question: 'd_start', next_question: 'd_next', answer: 'Yes', step: 1 },
+    { event: 'quiz_back', question: 'd_start', step: 1 },
+    { event: 'quiz_restart', question: 'd_start', step: 1 },
+    { event: 'quiz_complete', book: 'gifted', step: 1 },
+    { event: 'quiz_result_click', book: 'gifted', placement: 'cover' },
+    { event: 'review_discovery', book: 'gifted', discovery_source: 'flowchart_quiz', placement: 'cover' },
+  ].map((e, ms) => ({ ...e, ms, path, doc: 1 }));
+  const row = session(
+    '20261221',
+    events.map((e) => ({ ...e, batch_page_id: 1234567, secret: 'private' }))
+  );
+  await publish([{ ...row, score: '3', reasons: '["quiz_loops"]', raw_views: '12' }], dir);
+  const [out] = JSON.parse(await readFile(join(dir, '2026-12.json'), 'utf8'));
+  assert.deepEqual(out.journey, events);
+  assert.equal(out.raw_views, 12);
+  assert.equal(out.score, 3);
+  assert.deepEqual(out.reasons, ['quiz_loops']);
 });

@@ -295,6 +295,7 @@
       if (edge.data) edge.data.pulseProgress = undefined;
     }
     quizPath = [startNodeId];
+    window.trackReviewEvent?.('quiz_start', { question: startNodeId, step_number: 1 });
     _updateUrl(quizPath);
     // Wait one tick for Svelte to process the state change, then fly.
     tick().then(() => _flyToNode(startNodeId));
@@ -315,14 +316,23 @@
 
   function chooseAnswer(edgeId: string): void {
     const edge = edges.find((e) => e.id === edgeId);
-    if (!edge) return;
+    if (!edge || !quizMode || edge.source !== quizCurrentNodeId) return;
+    const target = nodes.find((node) => node.id === edge.target);
+    if (!target) return;
     // Stable question IDs disambiguate repeated prompts. Restores and Back
     // never call this handler and therefore do not count as new answers.
     window.trackReviewEvent?.('flowchart_step', {
       question: edge.source,
       answer: String(edge.label || edge.target),
       step_number: quizPath.length,
+      ...(target.type !== 'book' && { next_question: target.id }),
     });
+    if (target.type === 'book') {
+      window.trackReviewEvent?.('quiz_complete', {
+        review_id: target.data.reviewId,
+        step_number: quizPath.length,
+      });
+    }
     if (edge.data) edge.data.quizTrail = true;
     quizPath = [...quizPath, edge.target];
     _updateUrl(quizPath);
@@ -338,6 +348,7 @@
     );
     if (trailingEdge?.data) trailingEdge.data.quizTrail = false;
     quizPath = quizPath.slice(0, -1);
+    window.trackReviewEvent?.('quiz_back', { question: prevNodeId, step_number: quizPath.length });
     _updateUrl(quizPath);
     tick().then(() => _flyToNode(prevNodeId));
   }
@@ -345,6 +356,8 @@
   function restartQuiz(): void {
     _clearQuizTrail();
     quizPath = ['d_start'];
+    // Restart is itself the start of a new attempt. Do not also emit quiz_start.
+    window.trackReviewEvent?.('quiz_restart', { question: 'd_start', step_number: 1 });
     _updateUrl(quizPath);
     tick().then(() => _flyToNode('d_start'));
   }

@@ -58,7 +58,13 @@ async function query() {
 // Only the fields used by the public visualisation can cross this boundary.
 const columns = {
   page_view: ['title', 'home_tracked'],
-  flowchart_step: ['question', 'answer', 'step'],
+  flowchart_step: ['question', 'answer', 'step', 'next_question'],
+  quiz_start: ['question', 'step'],
+  quiz_restart: ['question', 'step'],
+  quiz_back: ['question', 'step'],
+  quiz_complete: ['book', 'step'],
+  quiz_result_click: ['book', 'placement'],
+  review_discovery: ['book', 'discovery_source', 'placement'],
   review_outbound_click: ['book', 'platform', 'position'],
   review_engaged_click: ['book', 'platform', 'position'],
   artist_outbound_click: ['artist_id', 'artist_name', 'artist_platform'],
@@ -101,6 +107,7 @@ function publicSession(row) {
     }
     if (!Object.hasOwn(columns, e.event)) continue;
     const item = { ms: e.ms, event: e.event, path };
+    if (Number.isSafeInteger(e.doc) && e.doc > 0) item.doc = e.doc;
     for (const k of columns[e.event]) {
       if (e[k] == null) continue;
       assert(['number', 'string', 'boolean'].includes(typeof e[k]));
@@ -110,7 +117,16 @@ function publicSession(row) {
   }
   // Retain sessions without a mapped action in the session denominator.
   if (!journey.length) journey.push({ ms: 0, event: 'session_start' });
+  const score = Number(row.score);
+  const reasons = JSON.parse(row.reasons);
+  const raw_views = Number(row.raw_views);
+  assert(Number.isSafeInteger(score) && score >= 0);
+  assert(Array.isArray(reasons) && reasons.every((key) => /^[a-z_]+$/.test(key)));
+  assert(Number.isSafeInteger(raw_views) && raw_views >= journey.filter((e) => e.event === 'page_view').length);
   return {
+    score,
+    reasons,
+    raw_views,
     day,
     browser_no,
     device,

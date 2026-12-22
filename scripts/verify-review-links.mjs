@@ -208,6 +208,7 @@ try {
   const answer = page.getByRole('button', { name: 'No', exact: true });
   await answer.waitFor();
   assert.deepEqual(await events('flowchart_step'), []);
+  assert.deepEqual(await events('quiz_start'), [], 'restoring a URL is not starting a quiz');
   await answer.click();
   const steps = await events('flowchart_step');
   assert.equal(steps.length, 1);
@@ -220,6 +221,21 @@ try {
     ['cradle', 'flowchart_quiz', 'cover'],
     ['cradle', 'flowchart_quiz', 'button'],
   ]);
+  assert.deepEqual((await events('quiz_complete')).map(e => [e.review_id, e.step_number]), [['cradle', 1]]);
+  assert.deepEqual((await events('quiz_result_click')).map(e => [e.review_id, e.placement]), [
+    ['cradle', 'cover'], ['cradle', 'button'],
+  ]);
+  await page.locator('.quiz-result__btn--back').click();
+  assert.equal((await events('quiz_back'))[0].question, steps[0].question);
+  await answer.click();
+  await page.locator('.quiz-result__btn--secondary').click();
+  assert.equal((await events('quiz_restart'))[0].question, 'd_start');
+  await page.locator('.quiz-hud__exit').click();
+  await page.locator('[aria-label^="Start Here"]').press('Enter');
+  assert.equal((await events('quiz_start')).length, 1);
+  await page.locator('.quiz-hud__choice').first().click();
+  assert.ok((await events('flowchart_step')).at(-1).next_question);
+  assert.equal((await events('page_view')).length, 1);
   await page.goto('/reviews/flowchart/?book=b_cradle');
   await stayOnPage();
   await page.locator('.book-node a[href="/reviews/cradle/"]').press('Enter');

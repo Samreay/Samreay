@@ -18,6 +18,8 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
       };
       // The tag can initialise on 'js', before 'config'. Suppress its automatic
       // page view first and attach review details directly to each manual event.
+      // Keep Enhanced Measurement's browser history option off in GA4 as well.
+      // Filter and quiz replaceState calls change the URL within this document.
       gtag('set', { send_page_view: false });
       gtag('js', new Date());
       gtag('config', TRACKING_ID, { send_page_view: false });
@@ -107,6 +109,12 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
         if (!context || link.origin !== location.origin) return;
         const match = link.pathname.match(/^\/reviews\/([^/]+)\/?$/);
         if (!match || ['flowchart', 'book-magnets'].includes(match[1])) return;
+        if (context.dataset.discoverySource === 'flowchart_quiz') {
+          window.trackReviewEvent('quiz_result_click', {
+            review_id: match[1],
+            placement: context.dataset.placement,
+          });
+        }
         window.trackReviewEvent('review_discovery', {
           review_id: match[1],
           discovery_source: context.dataset.discoverySource,
