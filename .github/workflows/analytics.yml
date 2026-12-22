@@ -1,0 +1,64 @@
+name: Refresh analytics
+
+on:
+  schedule:
+    # 18:37 Brisbane time. GA4 daily tables can arrive late.
+    - cron: '37 8 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: analytics-export
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  export:
+    if: github.repository == 'Samreay/Samreay' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      id-token: write
+    outputs:
+      changed: ${{ steps.publish.outputs.changed }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: master
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/analytics/export.test.mjs
+      - id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: projects/822488371623/locations/global/workloadIdentityPools/cosmic-export/providers/github
+          service_account: analytics-export@cosmic-coding-analytics.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 900s
+          create_credentials_file: false
+      - name: Query GA4 and validate the public data
+        run: node scripts/analytics/export.mjs
+        env:
+          BIGQUERY_TOKEN: ${{ steps.google.outputs.access_token }}
+      - name: Commit changed months
+        id: publish
+        run: |
+          git add -- astro-public/analytics/data/*.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh traffic data'
+          git push origin HEAD:master
+          echo 'changed=true' >> "$GITHUB_OUTPUT"
+
+  # GITHUB_TOKEN pushes do not trigger another workflow. Deploy the new HEAD directly.
+  pages:
+    needs: export
+    if: needs.export.outputs.changed == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/gh-pages.yml
