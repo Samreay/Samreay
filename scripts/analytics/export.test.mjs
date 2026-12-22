@@ -68,7 +68,13 @@ test('maps historical artist links without double counting or exporting raw dest
     artist_id: 'aaron-mcconnel',
     artist_platform: 'website',
   };
-  await publish([session('20261221', [click, click]), session('20261222', [click, tagged])], dir);
+  await publish(
+    [
+      session('20261221', [click, click, { ...click, destination: 'baconstrap.carbonmade.com/' }]),
+      session('20261222', [click, tagged]),
+    ],
+    dir
+  );
   const raw = await readFile(join(dir, '2026-12.json'), 'utf8');
   assert(!raw.includes('aamcconnell.com'));
   const [old, current] = JSON.parse(raw);

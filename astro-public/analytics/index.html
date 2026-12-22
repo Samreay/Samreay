@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en-AU">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"
+  />
+  <title>Cosmic Coding · Analytics</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="module" src="./app.js"></script>
+  <body>
+    <div id="loading" role="status">
+      <h1>Cosmic Coding</h1>
+      <strong>Loading traffic…</strong><a hidden href="">Try again</a>
+    </div>
+
+    <div class="wrap" hidden>
+      <header>
+        <div class="brand">
+          <svg width="32" height="32" viewBox="0 0 36 36" fill="none" stroke-width="2">
+            <ellipse cx="18" cy="18" rx="17" ry="7.6" transform="rotate(-35 18 18)" stroke="#b1a0ff" />
+            <circle cx="18" cy="18" r="10" stroke="#b1a0ff" stroke-dasharray="29 5" />
+            <path d="M18 12Q18 18 24 18Q18 18 18 24Q18 18 12 18Q18 18 18 12" fill="#ece8ff" />
+            <circle cx="29" cy="9" r="2.7" fill="#7ee3d0" /></svg
+          >Cosmic Coding
+        </div>
+        <nav role="tablist" aria-label="Analytics">
+          <button role="tab" aria-selected="true" aria-controls="traffic" id="mapTab" data-icon="map">
+            Traffic map</button
+          ><button role="tab" aria-selected="false" aria-controls="ctr" id="ctrTab" data-icon="bars">Review CTR</button
+          ><button role="tab" aria-selected="false" aria-controls="artists" id="artistsTab" data-icon="Artists">
+            Artist links</button
+          ><button role="tab" aria-selected="false" aria-controls="myBooks" id="homeTab" data-icon="Reviews">
+            My books
+          </button>
+        </nav>
+        <div class="group">
+          <span id="stamp"></span
+          ><select aria-label="Reporting period" id="range"></select>
+        </div>
+      </header>
+
+      <div id="ctr" role="tabpanel" hidden></div>
+      <section id="artists" role="tabpanel" hidden>
+        <div class="stats" id="artistStats"></div>
+        <div class="panel">
+          <div class="row" style="padding: 12px 18px">
+            <h2>Artist links</h2>
+            <select id="artistSource" aria-label="Artist destination"></select>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Artist</th>
+                  <th>Destinations</th>
+                  <th>Browsers</th>
+                  <th>Sessions</th>
+                  <th>Clicks</th>
+                </tr>
+              </thead>
+              <tbody id="artistRows"></tbody>
+              <tfoot id="artistTotal"></tfoot>
+            </table>
+          </div>
+        </div>
+        <p id="attribution" class="muted"></p>
+        <p class="muted">
+          Clicks show attempts to visit an external site. Choose Website to exclude social, portfolio and marketplace
+          profiles.
+        </p>
+      </section>
+      <section id="myBooks" role="tabpanel" aria-labelledby="homeTab" hidden>
+        <div class="stats" id="homeStats"></div>
+        <div class="panel">
+          <div class="row" style="padding: 12px 18px">
+            <h2>Manifestation</h2>
+            <small>Home page covers</small>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Book</th>
+                  <th>Browsers</th>
+                  <th>Sessions</th>
+                  <th>Clicks</th>
+                  <th>CTR</th>
+                </tr>
+              </thead>
+              <tbody id="homeRows"></tbody>
+              <tfoot id="homeTotal"></tfoot>
+            </table>
+          </div>
+        </div>
+        <p id="homeNote" class="muted"></p>
+        <p class="muted">
+          CTR is the percentage of home page visitors who clicked a cover. The total counts each browser once across all
+          six books. Every click counts, including repeats.
+        </p>
+      </section>
+      <div id="traffic" role="tabpanel">
+        <div class="stats" id="metrics" aria-live="polite"></div>
+        <main class="panel" id="network">
+          <div class="tools">
+            <div class="group">
+              <select id="layout" aria-label="Network layout" title="Network layout">
+                <option value="force">Force layout</option>
+                <option value="groups">Grouped layout</option>
+              </select>
+              <select id="outcome" aria-label="Outcome">
+                <option value="">All sessions</option>
+                <option value="yes">With outbound click</option>
+                <option value="no">Without click</option>
+              </select>
+              <select id="device" aria-label="Device"></select>
+              <button id="filters" data-icon="filter" aria-expanded="false">Filters</button>
+            </div>
+            <div class="group">
+              <select id="find" aria-label="Find a node"></select
+              ><select id="session" aria-label="Replay session"></select>
+            </div>
+            <div class="group playback">
+              <label class="trafficLabel"
+                >Traffic
+                <select id="multiplier" aria-label="Traffic multiplier" title="Multiply animated paths only">
+                  <option value="1">1×</option>
+                  <option value="10">10×</option>
+                  <option value="100">100×</option>
+                </select></label
+              ><label class="loopLabel"><input id="loop" type="checkbox" /> Loop</label
+              ><button class="primary" id="animate" data-icon="play">Animate</button>
+            </div>
+          </div>
+          <div class="settings" id="settings" hidden>
+            <label
+              >Visited<select id="start">
+                <option value="">Any page</option>
+                <option>Home</option>
+                <option>Reviews</option>
+                <option>Flowchart</option>
+                <option>Book review</option>
+              </select></label
+            >
+            <label
+              >Audience<select id="audience">
+                <option value="">All visitors</option>
+                <option value="ga">GA4 engaged</option>
+                <option value="reader">Engaged readers</option>
+                <option value="multi">2+ page steps</option>
+              </select></label
+            >
+            <label>Channel<select id="channel"></select></label><label>Platform<select id="platform"></select></label
+            ><label>Session date<select id="day"></select></label>
+            <button id="reset">Reset all</button>
+          </div>
+          <div id="picks"></div>
+          <div id="player" hidden>
+            <button id="stop" aria-label="Stop animation" data-icon="stop"></button><span id="playing"></span
+            ><span id="hits"></span
+            ><input type="range" id="progress" aria-label="Replay position" min="0" max="1000" value="0" /><select
+              id="speed"
+              aria-label="Playback speed"
+            >
+              <option>0.5×</option>
+              <option selected>1×</option>
+              <option>2×</option>
+              <option>5×</option>
+              <option>10×</option>
+            </select>
+          </div>
+          <div id="board">
+            <svg id="map" aria-label="Traffic network. Pan by dragging and zoom with the controls."></svg>
+            <canvas id="fireflies" aria-hidden="true"></canvas>
+            <aside id="physicsBox" hidden>
+              <div class="row">
+                <h2>Layout physics</h2>
+                <button id="closePhysics" class="subtle" aria-label="Close physics controls">×</button>
+              </div>
+              <label for="pull">Column pull <output id="pullValue"></output></label>
+              <input type="range" id="pull" min="0" max="100" step="1" />
+              <div class="row muted"><span>Free</span><span>Aligned</span></div>
+              <p>
+                Drag nodes to reposition them. Run physics to settle the network, then save the positions in this
+                browser.
+              </p>
+              <div class="group">
+                <button id="runForce">Run physics</button><button id="restoreForce">Restore</button
+                ><button id="saveForce" class="primary">Save layout</button>
+              </div>
+            </aside>
+            <div id="tip" hidden></div>
+            <aside id="info" hidden></aside>
+            <div id="empty" hidden>
+              No activity matches these filters. <button id="clearEmpty">Reset filters</button>
+            </div>
+          </div>
+          <div class="footer">
+            <div class="group">
+              <span class="key"><i style="color: #8eb6fa"></i>Site pages</span
+              ><span class="key"><i style="color: #bc9bfa"></i>Flowchart</span
+              ><span class="key"><i style="color: #69d8c4"></i>Reviews</span
+              ><span class="key"><i style="color: #edbd7c"></i>Posts</span
+              ><span class="key"><i style="color: #80d9ff"></i>Tutorials</span
+              ><span class="key"><i style="color: #ef9eca"></i>Artists</span
+              ><span class="key" id="ownKey" hidden><i style="color: #ff978c"></i>My books</span
+              ><span class="key"><i style="color: #ffbd80"></i>Outbound</span>
+            </div>
+            <span class="muted">Solid arrows show traffic · Dashes show site structure</span>
+            <div class="group">
+              <button id="physics" aria-expanded="false" aria-controls="physicsBox">Physics</button
+              ><label id="ruleToggle"><input type="checkbox" checked id="links" /> Quiz links</label
+              ><label id="sectionToggle" title="Connect blog posts and tutorials to their section pages"
+                ><input type="checkbox" checked id="sectionLinks" /> Section links</label
+              ><button class="subtle" id="guideBtn">Map guide</button>
+              <div class="zoom">
+                <button id="minus" aria-label="Zoom out" data-icon="minus"></button><span id="scale">100%</span
+                ><button id="plus" aria-label="Zoom in" data-icon="plus"></button
+                ><button id="fit" aria-label="Fit network" title="Fit network" data-icon="fit"></button
+                ><button id="full" aria-label="Fullscreen" title="Fullscreen" data-icon="full"></button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+    <dialog id="guide">
+      <div class="row">
+        <h2>How the traffic map works</h2>
+        <button id="guideClose">Close</button>
+      </div>
+      <p>
+        Scroll to zoom towards the pointer, or use the plus and minus controls. Drag the background to pan. In Force
+        layout, drag a node to move it. Open Physics to adjust column pull, settle the network or restore the positions
+        from this file. Save layout remembers your positions in this browser. Zooming spreads the nodes apart to reveal
+        titles. Find a node to see its full name and traffic.
+      </p>
+      <p>
+        Force layout keeps quiz questions on the left and book reviews on the right. Recommended books tend to line up
+        with their questions. Move Column pull towards Free to let the groups mix. It also uses the paths people took
+        and spaces nodes apart to keep them readable. Select a book or question for its direct matches on this map.
+        Toggle Quiz links to show or hide all matches. Selecting a node always reveals its matches. Purple dashes show
+        recommendations from the site’s 22 December 2026 quiz rules. The Section links toggle connects blog posts to
+        Blogs in gold and tutorials to Tutorials in blue whenever both ends are visible. Solid arrows and replay use
+        only recorded transitions. Traffic updates daily.
+      </p>
+      <p>
+        The map opens with all outbound clicks already in orbit. Select Replay to watch the journeys from the beginning.
+        At 1× each particle follows a recorded session in event order. Traffic at 10× or 100× simulates extra copies of
+        those routes with varied timing and offsets. The map counts and Review CTR always use the original data. Loop
+        restarts the animation after a brief pause and clears previous markers. Replay shows up to 20 mapped steps
+        ending at the last outbound click, including the click itself. If earlier clicks fall outside that window, the
+        replay shares the 20 steps across their lead-ins and skips gaps. Sessions with more than 20 clicks use
+        additional clips. Sessions without clicks show their first 20 steps. Traffic counts and click rates use the full
+        session. Replay uses equal time per step and staggers starts for visibility. It shows recorded sequences, with
+        no assumption that sessions happened at the same time. A single-node session pulses in place. As a firefly
+        approaches an outbound platform, it takes on the platform’s colour and curves into orbit. Each replayed click
+        leaves one orbiting dot. Each platform gains mass with every arrival, so its existing dots speed up too. Mass
+        grows as 1 + 0.6 × √clicks to keep 100× playback readable. Each orbiting dot keeps a shade within about 27° of
+        its platform’s hue. The variation is decorative. Each dot travels clockwise in a fixed circular orbit. Dots are
+        more concentrated near the platform. Their brightness and glow fade gently towards the outer edge. Inner dots
+        move faster, with a 24-pixel offset in the speed calculation to soften the motion near the centre. Rewind to
+        remove later hits or stop to clear the cloud. The orbiting dots count replayed clicks, including simulated
+        copies when the multiplier is on.
+      </p>
+      <p>
+        Node size and line thickness scale with traffic per active day. Counts and replay cover the whole selection,
+        including repeat journeys. Select an edge for its direction, total transitions and distinct sessions. In Grouped
+        layout, collapse a group with its minus control to combine edges. Blog posts and tutorials use the titles from
+        page views. Artists show outbound clicks from the directory. Repeated views of the same path are folded, and
+        quiz answers stay in the flowchart until a new page or a new quiz run. Quiz nodes count answers.
+      </p>
+      <p>
+        Review clicks use the review recorded on the click, even when the session has no corresponding page view. A
+        platform click ends that segment. A later page starts another segment, since the export cannot show the return
+        route. Tabs can interleave and a page sequence alone does not prove link attribution. Sessions with no mapped
+        events remain in the totals.
+      </p>
+      <p>
+        Filters select whole sessions. Session click rate counts sessions with a review, home book or artist click
+        divided by selected sessions. Artist links counts distinct browsers across the selected period. In sessions with
+        no artist_outbound_click, the report matches automatic clicks to unique directory destinations. An identical
+        destination and timestamp count once per session. The Review CTR tab measures distinct review visitors
+        separately. GA4 engaged uses session_engaged. Engaged readers triggered review_engaged. Browser numbers are
+        local to the current dataset. One person may use multiple browsers.
+      </p>
+      <p>
+        My books counts clicks on the Manifestation covers on the home page. Each click goes from Home to the selected
+        title. Two titles can share a destination, so only explicit home_book_click events count. The table uses the
+        selected period and excludes home page views before tracking launched.
+      </p>
+      <small id="refreshTime"></small>
+    </dialog>
+    <template id="ctrTemplate"
+      ><link rel="stylesheet" href="./reviews.css" />
+      <main>
+        <header>
+          <div>
+            <h1>Review click-through</h1>
+            <div id="period" class="muted"></div>
+          </div>
+        </header>
+        <div id="source" role="status"></div>
+        <div class="stats">
+          <div><span id="audienceLabel">Review visitors</span><b id="visitors"></b></div>
+          <div>Unique clickers<b id="clickers"></b></div>
+          <div>Overall CTR<b id="ctr"></b></div>
+        </div>
+        <div id="quality" class="muted" aria-live="polite"></div>
+        <details>
+          <summary>How to read this report</summary>
+          <p>
+            <strong>Engaged readers</strong> spent at least 15 seconds with the review visible and focused. Their clicks
+            count if they clicked and reached 15 seconds on the same page load, in either order. A quick click from
+            another visit doesn’t qualify.
+          </p>
+          <p>
+            <strong>Reading progress</strong> shows distinct visitors with an input, 15 seconds, halfway through the
+            text, or the lower links in view. Completion is the share of visitors who reached those links. These signals
+            can occur independently and do not prove someone read the text or identify bots.
+          </p>
+          <p>
+            <strong>Below CTR per exposure</strong> divides each lower button’s clickers by people who saw the lower
+            links. The combined review CTR always uses the selected audience. Missing engagement columns appear as
+            dashes.
+          </p>
+          <p>
+            The visitors, clickers and CTR columns cover all platforms for the review. Selecting a platform narrows the
+            buttons shown. Each review’s CTR divides unique outbound clickers by unique visitors who viewed that review
+            during the period. The summary and below-review columns use the same denominator for each button, including
+            people who didn’t scroll down. A page view doesn’t prove someone read the review.
+          </p>
+        </details>
+        <div class="tools">
+          <select id="audience" aria-label="Audience">
+            <option value="all">All visitors</option>
+            <option value="engaged">Engaged readers</option>
+          </select>
+          <input id="query" type="search" aria-label="Search reviews" placeholder="Search by book or author" />
+          <select id="platform" aria-label="Platform"></select>
+          <select id="sort" aria-label="Sort reviews">
+            <option value="clicks">Most clickers</option>
+            <option value="views">Most visitors</option>
+            <option value="ctr">Highest CTR</option>
+            <option value="name">Book title</option>
+          </select>
+          <select id="mode" aria-label="Button values">
+            <option value="rates">Button CTR</option>
+            <option value="counts">Button clickers</option>
+            <option value="progress">Reading progress</option>
+            <option value="exposure">Below CTR per exposure</option>
+          </select>
+          <small id="count" aria-live="polite"></small>
+        </div>
+        <div id="data" tabindex="0" role="region" aria-label="Review click-through table"></div>
+        <footer id="legend">
+          Top = summary · Below = after the review · Blank = no button · Dash = unavailable · Hover for counts and
+          authors
+        </footer>
+      </main>
+    </template>
+  </body>
+</html>

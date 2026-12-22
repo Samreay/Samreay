@@ -85,7 +85,7 @@ function publicSession(row) {
     // Old Artist Corner events contain URLs. Resolve those locally and never export the URLs.
     if (!tagged && e.event === 'click' && /^\/artists\/?$/.test(path) && e.destination) {
       const key = e.destination.replace(/^www\./, '').replace(/\/+$/, '');
-      if (!Object.hasOwn(artists, key) || seen.has(e.ms + '|' + key)) continue;
+      if (!Object.hasOwn(artists, key) || !artists[key] || seen.has(e.ms + '|' + key)) continue;
       seen.add(e.ms + '|' + key);
       const [artist_id, artist_name, artist_platform] = artists[key];
       journey.push({
@@ -148,6 +148,13 @@ export async function publish(rows, dir) {
   for (const prior of previous?.files ?? []) {
     const next = files.find((f) => f.month === prior.month);
     assert(next && next.through >= prior.through, 'Missing previously published dates');
+    if (next.digest === prior.digest) continue;
+    const published = JSON.parse(await readFile(resolve(dir, prior.month + '.json'), 'utf8'));
+    const days = new Set(months.get(prior.month).map((row) => row.day));
+    assert(
+      published.every((row) => days.has(row.day)),
+      'Missing previously published dates'
+    );
   }
   if (JSON.stringify(previous?.files) === JSON.stringify(files)) {
     console.log('No changes in GA4 data.');

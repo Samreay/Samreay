@@ -81,3 +81,22 @@ Use `page_view` with the page path and title for individual posts under `/blogs/
 Filter to `artist_outbound_click` to count activations of Artist Corner's portfolio, social and marketplace links. **Total users** gives the overall audience and **Event count** includes repeat clicks. Break down by **Link ID** (`artist-<artist slug>-<platform>`) or **Link domain**. The event also carries `artist_id`, `artist_name` and `artist_platform` for the session export. The submission form and artist heading anchors are excluded.
 
 For an overall click-through rate, count distinct directory visitors who clicked at least one artist link and divide by distinct directory visitors over the same period. A browser can click multiple artists. Keep GA's automatic `click` events separate to avoid double counting. A click indicates an attempted visit, since the destination site may never finish loading.
+
+## Public traffic dashboard
+
+The unlisted report lives at [cosmiccoding.com.au/analytics/](https://cosmiccoding.com.au/analytics/). Astro copies `astro-public/analytics/` to the static site. The report has its own HTML, omits the analytics tag and requests `noindex`. Anyone can download the session journeys and earlier versions from Git. Keep the original local report, Google credentials and raw GA exports outside the repository.
+
+The newest available month opens by default. The period selector applies to all four tabs. **All time** appears once there are multiple months. A session belongs to the date of its first observed event. Browser numbers deduplicate visits within the same export, including across months. They can change after a refresh. Saved map positions stay in the current browser.
+
+### Daily refresh
+
+[Refresh analytics](https://github.com/Samreay/Samreay/actions/workflows/analytics.yml) runs at 08:37 UTC (18:37 Brisbane) and can also run manually on `master`. It uses GitHub OIDC and the `cosmic-export` workload identity pool in `cosmic-coding-analytics`. The provider restricts access to this workflow on this repository and branch. The export service account can run BigQuery jobs and read the GA4 dataset. Renaming the workflow or changing the default branch requires updating the provider condition.
+
+- `scripts/analytics/sessions.sql` reads daily GA4 tables from 21 December 2026 onwards. Recomputing the full snapshot incorporates late events and keeps browser counts consistent across months. The query has a 1 GiB billing limit per run. Revisit the scan window if it approaches that limit.
+- `scripts/analytics/export.mjs` selects fields for the report and resolves historical artist destinations using `artists.json`. It writes monthly JSON with one session per line. Raw visitor and session IDs, full destination URLs and arbitrary event parameters stay out of the files.
+- The workflow commits changed months and their manifest, then calls the Pages workflow directly. Unchanged results skip both steps. The date on the report shows the last session day in the selection. Map guide shows the last changed export time.
+- If data looks stale, check the latest workflow and Pages jobs, then check the available daily tables in BigQuery. Rerun **Refresh analytics** once a missing table arrives. Failed queries or incomplete exports leave the previous deployment available.
+
+The catalogue in `astro-public/analytics/catalogue.json` supplies review metadata, quiz rules and initial map positions. It is a snapshot. Update it when changing the quiz or catalogue. Incoming page visits and clicks still appear for new titles using their slugs until metadata is added.
+
+Run `node --test scripts/analytics/*.test.mjs` with dependencies and Playwright Chromium installed to exercise the export and report with local fixtures.
