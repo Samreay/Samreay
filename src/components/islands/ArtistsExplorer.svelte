@@ -108,7 +108,7 @@
 
 <div id="artist-content">
   {#each orderedArtists as artist (artist.id)}
-    <div data-artist={artist.id}>
+    <div data-artist={artist.id} data-artist-name={artist.name}>
       <a href={`#${artist.id}`}>
         <h2 class="text-center mt-12 mb-2" id={artist.id}>{artist.name}</h2>
       </a>
@@ -119,6 +119,8 @@
         {#each artist.links as link (link.name)}
           <a
             href={link.link}
+            id={`artist-${artist.id}-${link.name}`}
+            data-artist-platform={link.name}
             class="text-center inline-flex text-main-200 px-8"
           >
             <h4>

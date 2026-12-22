@@ -70,12 +70,27 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
         gtag('event', name, { send_to: TRACKING_ID, ...params });
       };
 
-      // Delegate so hydrated, filtered and virtualised cards work too. The destination
-      // is the discovered review, even when the reader is already on another review.
-      const trackDiscovery = (event) => {
+      // Delegate so hydrated, reordered and virtualised cards work too.
+      const trackLink = (event) => {
         if (event.defaultPrevented || !(event.target instanceof Element) || event.target.closest('button')) return;
         const link = event.target.closest('a[href]');
-        const context = link?.closest('[data-discovery-source]');
+        if (!(link instanceof HTMLAnchorElement)) return;
+        if (link.dataset.artistPlatform) {
+          const artist = link.closest('[data-artist]');
+          if (!artist || link.origin === location.origin || !/^https?:$/.test(link.protocol)) return;
+          loadAnalytics();
+          gtag('event', 'artist_outbound_click', {
+            send_to: TRACKING_ID,
+            artist_id: artist.dataset.artist,
+            artist_name: artist.dataset.artistName,
+            artist_platform: link.dataset.artistPlatform,
+            link_id: link.id,
+            link_domain: link.hostname,
+          });
+          return;
+        }
+        // The destination is the discovered review, even from another review.
+        const context = link.closest('[data-discovery-source]');
         if (!context || link.origin !== location.origin) return;
         const match = link.pathname.match(/^\/reviews\/([^/]+)\/?$/);
         if (!match || ['flowchart', 'book-magnets'].includes(match[1])) return;
@@ -85,9 +100,9 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
           placement: context.dataset.placement,
         });
       };
-      document.addEventListener('click', trackDiscovery);
+      document.addEventListener('click', trackLink);
       document.addEventListener('auxclick', (event) => {
-        if (event.button === 1) trackDiscovery(event);
+        if (event.button === 1) trackLink(event);
       });
 
       if (review) {

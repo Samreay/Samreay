@@ -67,3 +67,11 @@ Use **Page path and screen class** as rows, **Event name** then **Link ID** as c
 For the single CSV, divide `review_any_click` users by `page_view` users for overall CTR. Divide `review_engaged_any_click` users by `review_engaged` users for engaged CTR. Use the link-specific events only for the per-button breakdown. Never sum these event counts. For completion, divide end-view users by page-view users. For lower button CTR, divide users clicking that lower button by end-view users. Use the grand total for each metric across reviews. People can appear in multiple rows.
 
 For a traffic quality check, remove the event filter from a separate exploration. Compare session source / medium, browser version, screen resolution and city with sessions, engaged sessions, views and average engagement time per session. Inspect navigation bursts in User Explorer. A single visitor, a short visit or missing interaction alone is insufficient evidence of automation. Compare suspected traffic in an exploration before considering a permanent data filter.
+
+## Blog posts, tutorials and Artist Corner
+
+Use `page_view` with the page path and title for individual posts under `/blogs/` and `/tutorials/`. The section indexes and `/artists/` also send a page view. The artists share one directory, so viewing the page does not establish which artists someone saw.
+
+Filter to `artist_outbound_click` to count activations of Artist Corner's portfolio, social and marketplace links. **Total users** gives the overall audience and **Event count** includes repeat clicks. Break down by **Link ID** (`artist-<artist slug>-<platform>`) or **Link domain**. The event also carries `artist_id`, `artist_name` and `artist_platform` for the session export. The submission form and artist heading anchors are excluded.
+
+For an overall click-through rate, count distinct directory visitors who clicked at least one artist link and divide by distinct directory visitors over the same period. A browser can click multiple artists. Keep GA's automatic `click` events separate to avoid double counting. A click indicates an attempted visit, since the destination site may never finish loading.

@@ -111,6 +111,40 @@ try {
   assert.equal(discovery.review_id, destination);
   assert.equal(discovery.discovery_source, 'related_reviews');
 
+  for (const path of ['/blogs/book-magnets/', '/tutorials/union_operators/', '/artists/']) {
+    await page.goto(path);
+    const views = await events('page_view');
+    assert.equal(views.length, 1);
+    assert.equal(views[0].page_location, site + path);
+    assert.ok(views[0].page_title);
+  }
+  await page.locator('astro-island:not([ssr]) #artist-content').waitFor();
+  await stayOnPage();
+  const artist = page.locator('[data-artist="aaron-mcconnel"]');
+  const website = artist.locator('[data-artist-platform="website"]');
+  await artist.locator('h2').click();
+  await page.locator('a[href*="forms.gle"]').first().click();
+  await website.click({ button: 'right' });
+  assert.deepEqual(await events('artist_outbound_click'), []);
+  await website.locator('h4').click();
+  await page.locator('label[for="layout-alphabetical"]').click();
+  await website.press('Enter');
+  await page.locator('[data-artist="admira-wijaya"] [data-artist-platform="artstation"]').click({ button: 'middle' });
+  const artistClicks = await events('artist_outbound_click');
+  assert.equal(artistClicks.length, 3);
+  assert.deepEqual(artistClicks[0], {
+    send_to: discovery.send_to,
+    artist_id: 'aaron-mcconnel',
+    artist_name: 'Aaron McConnel',
+    artist_platform: 'website',
+    link_id: 'artist-aaron-mcconnel-website',
+    link_domain: 'aamcconnell.com',
+  });
+  assert.deepEqual(artistClicks[1], artistClicks[0]);
+  assert.equal(artistClicks[2].artist_name, 'Admira Wijaya');
+  assert.equal(artistClicks[2].artist_platform, 'artstation');
+  assert.deepEqual(await events('review_outbound_click'), []);
+
   await page.goto('/reviews/?l=wide');
   await page.locator('astro-island:not([ssr]) #search-input').waitFor();
   await stayOnPage();
