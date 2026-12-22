@@ -57,7 +57,7 @@ async function query() {
 
 // Only the fields used by the public visualisation can cross this boundary.
 const columns = {
-  page_view: ['title', 'home_tracked'],
+  page_view: ['title', 'home_tracked', 'review_words'],
   flowchart_step: ['question', 'answer', 'step', 'next_question'],
   quiz_start: ['question', 'step'],
   quiz_restart: ['question', 'step'],
@@ -66,6 +66,8 @@ const columns = {
   quiz_result_click: ['book', 'placement'],
   review_discovery: ['book', 'discovery_source', 'placement'],
   review_outbound_click: ['book', 'platform', 'position'],
+  review_button_view: ['book', 'platform', 'position'],
+  review_reading: ['active_seconds'],
   review_engaged_click: ['book', 'platform', 'position'],
   artist_outbound_click: ['artist_id', 'artist_name', 'artist_platform'],
   home_book_click: ['home_book_title', 'book_volume'],

@@ -500,15 +500,27 @@
             can occur independently and do not prove someone read the text or identify bots.
           </p>
           <p>
-            <strong>Below CTR per exposure</strong> divides each lower button’s clickers by people who saw the lower
-            links. The combined review CTR always uses the selected audience. Missing engagement columns appear as
-            dashes.
+            <strong>CTR per exposure</strong> counts a button once per load when at least half is visible for one
+            continuous second in a focused tab. A quicker click also counts as exposure. Each rate divides unique
+            clickers by unique visitors exposed to that button. The top and below totals count each browser once across
+            the selected platforms. <strong>Below CTR per end view</strong> uses the older measure of any part of the
+            lower row entering the screen.
+          </p>
+          <p>
+            <strong>Active reading time</strong> estimates seconds with the review text visible in a focused tab. The
+            timer pauses after 30 seconds without activity. Averages and medians include timed loads with zero seconds.
+            Per 100 words adjusts for review length. Before click averages active seconds up to the first outbound click
+            on each timed load with a click. These estimates cannot confirm reading or a purchase.
+          </p>
+          <p>
+            Exposure and active time use only loads with the new tracking. A dash means no measurement is available.
+            Visitors, clickers and overall CTR still cover the full selected period.
           </p>
           <p>
             The visitors, clickers and CTR columns cover all platforms for the review. Selecting a platform narrows the
             buttons shown. Each review’s CTR divides unique outbound clickers by unique visitors who viewed that review
-            during the period. The summary and below-review columns use the same denominator for each button, including
-            people who didn’t scroll down. A page view doesn’t prove someone read the review.
+            during the period. In Button CTR mode both positions use the same denominator, including people who didn’t
+            scroll down. A page view doesn’t prove someone read the review.
           </p>
         </details>
         <div class="tools">
@@ -528,10 +540,13 @@
             <option value="rates">Button CTR</option>
             <option value="counts">Button clickers</option>
             <option value="progress">Reading progress</option>
-            <option value="exposure">Below CTR per exposure</option>
+            <option value="exposure">CTR per exposure</option>
+            <option value="reading">Active reading time</option>
+            <option value="lower">Below CTR per end view</option>
           </select>
           <small id="count" aria-live="polite"></small>
         </div>
+        <div id="measurement" hidden aria-live="polite"></div>
         <div id="data" tabindex="0" role="region" aria-label="Review click-through table"></div>
         <footer id="legend">
           Top = summary · Below = after the review · Blank = no button · Dash = unavailable · Hover for counts and

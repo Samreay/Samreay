@@ -38,6 +38,7 @@ try {
     assert.match(measurementId, /^G-[A-Z0-9]+$/);
     assert.deepEqual(config, ['config', measurementId, { send_page_view: false }]);
     assert.equal((await events('page_view')).length, 1);
+    assert.ok((await events('page_view'))[0].review_words > 100);
     assert.equal((await events('review_end_view')).length, 0);
     assert.equal((await events('review_halfway')).length, 0);
     await page.evaluate(() => document.dispatchEvent(new Event('pointerdown')));
@@ -77,6 +78,10 @@ try {
     assert.equal(halfway.length, 1);
     assert.equal(interactions.length, 1);
     const clicks = await events('review_outbound_click');
+    const exposures = await events('review_button_view');
+    for (const params of clicks) {
+      assert.deepEqual(exposures.filter((e) => e.link_id === params.link_id), [params]);
+    }
     assert.deepEqual(await events('review_any_click'), [
       { send_to: measurementId, content_group: 'Book review', review_id: 'book_of_the_dead' },
     ]);
@@ -309,6 +314,81 @@ try {
   assert.deepEqual(await events('review_engaged_any_click'), await events('review_any_click'));
   assert.equal((await events('review_engaged_click')).length, 2);
 
+  // Use native intersection observations with the virtual clock. Wait for the
+  // observer to process each geometry change before moving time forward.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 2000)));
+  await page.reload();
+  const observe = (selector, align = false) => page.evaluate(async ({ selector, align }) => {
+    const target = document.querySelector(selector);
+    if (align) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return new Promise((resolve) => {
+      const observer = new IntersectionObserver(([entry]) => {
+        observer.disconnect();
+        resolve(entry.intersectionRatio);
+      });
+      observer.observe(target);
+    });
+  }, { selector, align });
+  const summaryButton = '#review-summary-amazon';
+  assert.ok(await observe(summaryButton, true) >= 0.5);
+  await page.clock.fastForward(550);
+  await visibility(true);
+  await page.clock.fastForward(5000);
+  await visibility(false);
+  await observe(summaryButton);
+  await page.clock.fastForward(550);
+  assert.deepEqual(await events('review_button_view'), []);
+  await page.clock.fastForward(600);
+  const seen = await events('review_button_view');
+  assert.equal(seen.length, 3);
+  assert.ok(seen.every((e) => e.link_position === 'summary'));
+  await click('review-summary-amazon');
+  await click('review-summary-amazon');
+  assert.deepEqual(await events('review_button_view'), seen);
+  const seconds = async () => (await events('review_reading')).reduce((sum, e) => sum + e.review_active_seconds, 0);
+  const prose = '[data-review-body]';
+  assert.ok(await observe(prose, true) > 0);
+  await page.keyboard.press('Shift');
+  const start = await seconds();
+  await page.clock.fastForward(65000);
+  assert.equal(await seconds() - start, 30);
+  await page.keyboard.press('Shift');
+  await page.clock.fastForward(4000);
+  await click('review-after_review-amazon');
+  assert.equal(await seconds() - start, 34);
+  await visibility(true);
+  const paused = await seconds();
+  await page.clock.fastForward(60000);
+  await visibility(false);
+  await observe(prose);
+  await page.clock.fastForward(3000);
+  await visibility(true);
+  assert.equal(await seconds() - paused, 3);
+  await visibility(false);
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  assert.equal(await observe(prose), 0);
+  const finished = await seconds();
+  await page.clock.fastForward(60000);
+  assert.equal(await seconds(), finished);
+
+  // Less than half a button on screen does not qualify, even for several seconds.
+  const lower = '#review-after_review-audible';
+  const reveal = (fraction) => page.locator(lower).evaluate((link, amount) => {
+    const rect = link.getBoundingClientRect();
+    window.scrollBy({ top: rect.top + rect.height * amount - innerHeight, behavior: 'instant' });
+  }, fraction);
+  await reveal(0.35);
+  const partial = await observe(lower);
+  assert.ok(partial > 0 && partial < 0.5);
+  await page.clock.fastForward(2000);
+  const lowerViews = async () => (await events('review_button_view')).filter((e) => '#' + e.link_id === lower);
+  assert.equal((await lowerViews()).length, 0);
+  await reveal(0.65);
+  assert.ok(await observe(lower) > 0.5);
+  await page.clock.fastForward(1100);
+  assert.equal((await lowerViews()).length, 1);
+
+  await page.clock.resume();
   await page.goto('/');
   await page.keyboard.press('End');
   await page.clock.fastForward(20000);
@@ -317,6 +397,9 @@ try {
   const [home] = await events('page_view');
   assert.equal(home.content_group, undefined);
   assert.equal(home.review_id, undefined);
+  assert.equal(home.review_words, undefined);
+  assert.deepEqual(await events('review_reading'), []);
+  assert.deepEqual(await events('review_button_view'), []);
   await stayOnPage();
   await page.locator('[data-discovery-source="home"] a').first().press('Enter');
   assert.equal((await events('review_discovery'))[0].discovery_source, 'home');

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { discoverySummary } from '../../astro-public/analytics/discovery.js';
+import { measuredLoads, measurements } from '../../astro-public/analytics/reviews.js';
 import { periodFor } from '../../astro-public/analytics/period.js';
 
 test('date presets include the last exported day across year and leap-day boundaries', () => {
@@ -45,8 +46,11 @@ async function openDashboard(t, query = '') {
         placement: 'cover',
         doc: 2,
       },
-      { ms: 30, event: 'page_view', path },
-      { ms: 40, event: 'review_outbound_click', path, book: 'gifted', platform: 'amazon', position: 'summary' },
+      { ms: 30, event: 'page_view', path, doc: 3, ...(month === '2027-01' && { review_words: 200 }) },
+      { ms: 31, event: 'review_button_view', path, doc: 3, platform: 'amazon', position: 'summary' },
+      { ms: 32, event: 'review_reading', path, doc: 3, active_seconds: 12 },
+      { ms: 33, event: 'review_button_view', path, doc: 3, platform: 'amazon', position: 'after_review' },
+      { ms: 40, doc: 3, event: 'review_outbound_click', path, book: 'gifted', platform: 'amazon', position: 'summary' },
       { ms: 50, event: 'page_view', path: '/artists/' },
       {
         ms: 65,
@@ -91,7 +95,7 @@ async function openDashboard(t, query = '') {
     });
   });
   await page.goto(base + query);
-  await page.waitForSelector('#metrics b');
+  await page.waitForSelector('#metrics b', { state: 'attached' });
   return {
     page,
     errors,
@@ -331,4 +335,64 @@ test('quiz funnel separates attempts, backtracking, abandoned questions and rest
   });
   assert.deepEqual(report.books, [{ book: 'book', shown: 2, clicked: 1 }]);
   assert.deepEqual(report.questions[0], { id: 'b', shown: 1, answered: 0, stops: 1 });
+});
+
+test('reading time matches a load, includes zeroes and stops at the first click for pre-click averages', () => {
+  const path = '/reviews/gifted/';
+  const view = { event: 'page_view', path, review_words: 100 };
+  const read = { event: 'review_reading', path, active_seconds: 15 };
+  const seen = { event: 'review_button_view', path, platform: 'amazon', position: 'summary' };
+  const click = { ...seen, event: 'review_outbound_click' };
+  const loads = [
+    ...measuredLoads([
+      { ...view, doc: 1 },
+      { ...view, doc: 2 },
+      { ...view, doc: 3, review_words: undefined },
+      { ...read, doc: 3 },
+      { ...click, doc: 3, position: 'after_review' },
+      { ...seen, doc: 2 },
+      { ...read, doc: 1 },
+      { ...click, doc: 2 },
+      { ...read, doc: 1, path: '/reviews/other/' },
+      { ...click, doc: 1 },
+      { ...read, doc: 1 },
+      { ...click, doc: 1 },
+      { event: 'review_engaged', path, doc: 1 },
+    ]),
+  ].map((load) => ({ ...load, browser: 1 }));
+  assert.equal(loads.length, 2);
+  assert.equal(loads[0].engaged, true);
+  assert.equal(loads[1].engaged, false);
+  const totals = measurements(loads);
+  assert.equal(totals.average, 15);
+  assert.equal(totals.median, 15);
+  assert.equal(totals.per100, 15);
+  assert.equal(totals.beforeClick, 7.5);
+  assert.equal(totals.clickedLoads, 2);
+  assert.equal(totals.exposure.get('amazon').summary.clicked.size, 1);
+  assert.equal(totals.exposure.get('amazon').after_review, undefined);
+  const combined = measurements([
+    ...loads,
+    { ...loads[1], browser: 2, buttons: [seen, { ...seen, platform: 'audible' }] },
+  ]);
+  assert.equal(combined.exposure.get('').summary.seen.size, 2);
+  assert.equal(combined.exposure.get('audible').summary.clicked.size, 0);
+});
+
+test('exposure and active time respect platform, audience and traffic filters', async (t) => {
+  const { page, errors } = await openDashboard(t, '?quality=all&range=all#ctr');
+  const root = page.locator('#ctr');
+  await root.locator('#mode').selectOption('exposure');
+  await root.locator('#platform').selectOption('amazon');
+  assert.deepEqual(await root.locator('.fraction').allTextContents(), ['1/1', '0/1']);
+  assert.match(await root.locator('#measurement').innerText(), /Top 100%.*Below 0%/s);
+  await root.locator('#mode').selectOption('reading');
+  assert.deepEqual((await root.locator('tbody td').allTextContents()).slice(3), ['1', '12s', '12s', '6s', '1', '12s']);
+  await root.locator('#audience').selectOption('engaged');
+  assert.match(await root.locator('#measurement').textContent(), /No measured loads/);
+  await root.locator('#audience').selectOption('all');
+  await page.selectOption('#qualityFilter', 'human');
+  assert.match(await root.locator('#measurement').textContent(), /No measured loads/);
+  assert.deepEqual(await root.locator('.stats b').allTextContents(), ['1', '1', '100%']);
+  assert.deepEqual(errors, []);
 });

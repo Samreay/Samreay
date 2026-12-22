@@ -12,6 +12,8 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       const review = document.querySelector('[data-review-id]');
+      const body = review?.querySelector('[data-review-body]');
+      const canMeasure = body && typeof IntersectionObserver === 'function';
       const eventParams = {
         send_to: TRACKING_ID,
         ...(review && { content_group: 'Book review', review_id: review.dataset.reviewId }),
@@ -25,6 +27,8 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
       gtag('config', TRACKING_ID, { send_page_view: false });
       gtag('event', 'page_view', {
         ...eventParams,
+        // Also identifies loads with the new measurement available, even with zero activity.
+        ...(canMeasure && { review_words: body.textContent.match(/\S+/g)?.length ?? 0 }),
         page_location: window.location.href.split('#')[0],
         page_title: document.title,
         page_referrer: document.referrer,
@@ -170,7 +174,6 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
         updateClock();
 
         // Measure the review prose, excluding the cover, flowchart and recommendations.
-        const body = review.querySelector('[data-review-body]');
         const end = review.querySelector('[data-link-position="after_review"]');
         const depth = new AbortController();
         let halfway = false;
@@ -208,16 +211,97 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
         document.addEventListener('visibilitychange', scheduleDepth, { signal: depth.signal });
         scheduleDepth();
 
+        // Keep the original 15s engagement definition independent of active prose time.
+        const foreground = () => !document.hidden && document.hasFocus();
+        const idleMs = 30000;
+        let activeUntil = performance.now() + idleMs;
+        let readingSince = null;
+        let unsentMs = 0;
+        let readingTimer;
+        let proseVisible = false;
+        const updateReading = (activity = false) => {
+          const now = performance.now();
+          if (readingSince !== null) {
+            unsentMs += Math.max(0, Math.min(now, activeUntil) - readingSince);
+            readingSince = null;
+            clearTimeout(readingTimer);
+          }
+          // Send deltas so GA can sum checkpoints, including a final partial interval.
+          const seconds = Math.floor(unsentMs / 1000);
+          if (seconds) {
+            emit('review_reading', { review_active_seconds: seconds });
+            unsentMs -= seconds * 1000;
+          }
+          if (activity) activeUntil = now + idleMs;
+          if (proseVisible && foreground() && now < activeUntil) {
+            readingSince = now;
+            readingTimer = setTimeout(updateReading, Math.min(15000, activeUntil - now));
+          }
+        };
+        const onActivity = (event) => {
+          if (!event.isTrusted || event.repeat || !foreground()) return;
+          if (readingSince === null || performance.now() >= activeUntil) updateReading(true);
+          else activeUntil = performance.now() + idleMs;
+        };
+        for (const type of ['scroll', 'pointerdown', 'touchstart', 'keydown', 'wheel']) {
+          document.addEventListener(type, onActivity, { passive: true, capture: true });
+        }
+
+        // Observe individual buttons because a row can wrap across the viewport edge.
+        const buttons = new Map();
+        const expose = (link) => {
+          const button = buttons.get(link);
+          if (!button) return;
+          clearTimeout(button.timer);
+          buttons.delete(link);
+          observer.unobserve(link);
+          emit('review_button_view', button.params);
+        };
+        const observer = canMeasure && new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.target === body) {
+              proseVisible = entry.intersectionRatio > 0;
+              updateReading();
+              continue;
+            }
+            const button = buttons.get(entry.target);
+            if (!button) continue;
+            clearTimeout(button.timer);
+            if (foreground() && entry.intersectionRatio >= 0.5) {
+              button.timer = setTimeout(() => {
+                if (foreground()) expose(entry.target);
+              }, 1000);
+            }
+          }
+        }, { threshold: [Number.EPSILON, 0.5] });
+        const resetVisibility = (event) => {
+          if (!observer || (event?.type === 'pageshow' && !event.persisted)) return;
+          observer.disconnect();
+          observer.takeRecords();
+          for (const button of buttons.values()) clearTimeout(button.timer);
+          proseVisible = false;
+          const resume = !['blur', 'pagehide'].includes(event?.type) && foreground();
+          updateReading(resume);
+          if (!resume) return;
+          observer.observe(body);
+          for (const link of buttons.keys()) observer.observe(link);
+        };
+        for (const type of ['focus', 'blur', 'pageshow', 'pagehide']) window.addEventListener(type, resetVisibility);
+        document.addEventListener('visibilitychange', resetVisibility);
+
         for (const link of review.querySelectorAll('a[data-book-platform]')) {
           if (link.origin === location.origin || !/^https?:$/.test(link.protocol)) continue;
+          const params = {
+            book_platform: link.dataset.bookPlatform,
+            link_position: link.closest('[data-link-position]').dataset.linkPosition,
+            link_domain: link.hostname,
+            link_id: link.id,
+          };
+          if (observer) buttons.set(link, { params });
           const trackClick = () => {
             loadAnalytics();
-            const params = {
-              book_platform: link.dataset.bookPlatform,
-              link_position: link.closest('[data-link-position]').dataset.linkPosition,
-              link_domain: link.hostname,
-              link_id: link.id,
-            };
+            updateReading();
+            expose(link);
             if (params.link_position === 'after_review') markEnd();
             // No link dimensions on these two events. GA4 can then deduplicate
             // users across buttons even in the table pivoted by Link ID.
@@ -239,7 +323,7 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
             if (event.button === 1) trackClick();
           });
         }
-
+        resetVisibility();
       }
     </script>
   </>

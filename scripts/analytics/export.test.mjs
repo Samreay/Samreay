@@ -111,3 +111,23 @@ test('retains flagged sessions, discovery and quiz context without raw identifie
   assert.equal(out.score, 3);
   assert.deepEqual(out.reasons, ['quiz_loops']);
 });
+
+test('exports review measurements without raw page identifiers or link URLs', async (t) => {
+  const dir = await directory(t);
+  const events = [
+    { event: 'page_view', review_words: 580 },
+    { event: 'review_button_view', book: 'gifted', platform: 'amazon', position: 'summary' },
+    { event: 'review_reading', active_seconds: 15 },
+  ].map((e, ms) => ({ ...e, doc: 2, ms, path: '/reviews/gifted/' }));
+  await publish(
+    [
+      session(
+        '20261222',
+        events.map((e) => ({ ...e, batch_page_id: 123, link_url: 'private' }))
+      ),
+    ],
+    dir
+  );
+  const [out] = JSON.parse(await readFile(join(dir, '2026-12.json'), 'utf8'));
+  assert.deepEqual(out.journey, events);
+});

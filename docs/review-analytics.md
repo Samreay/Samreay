@@ -35,13 +35,21 @@ The summary and the **Find the book** section both count. Links in the review te
 
 Create a [closed funnel](https://support.google.com/analytics/answer/9327974) with `review_end_view` indirectly followed by `review_outbound_click`. Filter the entire funnel to one page path, such as `/reviews/book_of_the_dead/`, so a click on a different review cannot complete it. The completion rate gives the percentage. To include everyone who opened the review, change the first step to `page_view`.
 
-The end event fires once per page load when the lower buttons enter the viewport. Someone scrolling past can trigger it. It measures exposure to the buttons, and cannot confirm reading. Analytics blockers and leaving before the tag loads can also affect counts.
+The end event fires once per page load when any part of the lower row enters the viewport. Someone scrolling past can trigger it. Use the individual button measurements below for exposure. Analytics blockers and leaving before the tag loads can also affect counts.
 
 ## Which buttons work best?
 
 Filter a separate table to `review_outbound_click`. Use **Link domain** for the destination or **Link ID** for a specific button, such as `review-summary-amazon` or `review-after_review-royal_road`. Compare **Total users** to **Event count** to see repeat clicks.
 
 For separate breakdowns by platform and placement, register `book_platform` and `link_position` as [event-scoped custom dimensions](https://support.google.com/analytics/answer/14240153) in Admin → Custom definitions. The position is either `summary` or `after_review`. The review slug is also sent as `review_id`. The main percentage uses built-in dimensions and works without these custom definitions.
+
+## Button exposure and active time
+
+In [Review CTR](https://cosmiccoding.com.au/analytics/#ctr), switch **Button CTR** to **CTR per exposure** or **Active reading time**. These measures start with the 22 December 2026 rollout. The report uses the review word count on the page view to identify measured loads. It joins events by session, document number and path, excluding older visits and unmatched events from the new calculations. The engaged audience also requires `review_engaged` on that load.
+
+- **CTR per exposure** shows unique clickers divided by unique visitors exposed to each button. At least half the button must stay visible for one second in a focused tab. A quicker click also qualifies. GA4 receives one `review_button_view` per button per page load with the same platform, position and link ID as the click. In Explore, compare **Total users** for `review_button_view` and `review_outbound_click` by page and Link ID using dates after rollout. The dashboard deduplicates browsers across platforms separately for each position.
+- **Active reading time** counts seconds with review prose on screen in a visible, focused tab. Time pauses after 30 seconds without scrolling, tapping, pressing a key or similar activity. The timer sends whole-second increments on `review_reading` at 15-second checkpoints, on interruption and before outbound clicks. GA4's **Active review reading time** custom metric sums `review_active_seconds`. Counting the events would overrepresent longer visits.
+- Average and median active time include measured loads with zero recorded seconds. Time per 100 words divides total seconds by the sum of `review_words` across those loads and multiplies by 100. Before-click time uses only loads with a click and sums increments up to the first one. The original 15-second foreground measure continues independently. These are estimates. A reader can sit still for more than 30 seconds or leave the screen without switching tabs.
 
 ## Review engagement and traffic quality
 
@@ -86,7 +94,7 @@ For an overall click-through rate, count distinct directory visitors who clicked
 
 The unlisted report lives at [cosmiccoding.com.au/analytics/](https://cosmiccoding.com.au/analytics/). Astro copies `astro-public/analytics/` to the static site. The report has its own HTML, omits the analytics tag and requests `noindex`. Anyone can download the session journeys and earlier versions from Git. Keep the original local report, Google credentials and raw GA exports outside the repository.
 
-The date range applies to all four tabs. **Last 30 days** opens by default. Both **Last 7 days** and **Last 30 days** include the latest exported session date and stop at the start of available data. **All time** loads every month. **Custom range** includes both dates, so choosing the same date twice shows a single day. The report URL retains the selection. A session belongs to the date of its first observed event. Browser numbers deduplicate visits within the same export, including across months. They can change after a refresh. Saved map positions stay in the current browser.
+The date range and traffic filter apply to all five tabs. **Likely human** and **Last 30 days** are the defaults. Both **Last 7 days** and **Last 30 days** include the latest exported session date and stop at the start of available data. **All time** loads every month. **Custom range** includes both dates, so choosing the same date twice shows a single day. The report URL retains the selection. A session belongs to the date of its first observed event. Browser numbers deduplicate visits within the same export, including across months. They can change after a refresh. Saved map positions stay in the current browser.
 
 ### Daily refresh
 
