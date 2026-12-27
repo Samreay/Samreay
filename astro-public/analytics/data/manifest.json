@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-26T15:15:53.359Z",
+  "updated": "2026-12-27T15:38:24.789Z",
   "files": [
     {
       "month": "2026-12",
-      "sessions": 974,
+      "sessions": 1168,
       "from": "20261221",
-      "through": "20261225",
-      "digest": "c46cf740e1d63e9081715b17e3ef61c3c02377342fc45363c4c75c3b5f8c12cf"
+      "through": "20261226",
+      "digest": "eb6db1856ac05c7cad8a0e2b4222ff194a20b8c740041140c70a405c3720a5c0"
     }
   ]
 }
