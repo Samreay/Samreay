@@ -70,6 +70,7 @@
     searchTerm: string;
     readingList: SvelteSet<string>;
     showReadingList: boolean;
+    showCopyButtons: boolean;
   } {
     const out = {
       layout: defaultLayout,
@@ -78,9 +79,11 @@
       searchTerm: '',
       readingList: new SvelteSet<string>(),
       showReadingList: false,
+      showCopyButtons: false,
     };
     if (typeof window === 'undefined') return out;
     const params = new URLSearchParams(window.location.search);
+    out.showCopyButtons = params.get('sam') === '1';
     if (params.has('o')) out.byRank = params.get('o') === '1';
     if (params.has('l')) out.layout = params.get('l') as Layout;
     if (params.has('include')) {
@@ -123,6 +126,7 @@
   $effect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams();
+    if (initial.showCopyButtons) params.set('sam', '1');
     if (!byRank) params.set('o', '0');
     if (layout !== defaultLayout) params.set('l', layout);
     const include: string[] = [];
@@ -285,7 +289,7 @@
     return 'active-undefined';
   }
 
-  // Clipboard shortcuts: c, C, x, X — different summary verbosities.
+  // Markdown formats shared by the copy buttons and keyboard shortcuts.
   function shortSummary(post: Post): string {
     let sb = `* **${post.name}**: ([review](${post.abslink}), `;
     for (const link of post.links) sb += `[${link.name}](${link.link}), `;
@@ -308,6 +312,59 @@
     return `* [**${post.name}**](${post.abslink}) by ${post.author}\n`;
   }
 
+  const copyFormats = [
+    { key: 'X', label: 'Titles', format: superDuperShortSummary },
+    { key: 'x', label: 'Links', format: superShortSummary },
+    { key: 'c', label: 'Summary', format: shortSummary },
+    { key: 'C', label: 'Full', format: longSummary },
+  ];
+
+  const copyFeedbackDuration = 750;
+  let copyFeedback = $state<{ key: string; succeeded: boolean } | null>(null);
+  let copyAttempt = 0;
+
+  $effect(() => {
+    if (!copyFeedback) return;
+    const timer = setTimeout(() => (copyFeedback = null), copyFeedbackDuration);
+    return () => clearTimeout(timer);
+  });
+
+  async function copySummaries(format: (post: Post) => string) {
+    const text = visiblePosts.map(format).join('');
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+
+    // The Clipboard API is unavailable over HTTP when testing from a phone on the LAN.
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.readOnly = true;
+    field.className = 'fixed top-0 left-0 opacity-0 pointer-events-none';
+    const focused = document.activeElement;
+    document.body.append(field);
+    try {
+      field.select();
+      field.setSelectionRange(0, text.length);
+      if (!document.execCommand('copy')) throw new Error('Clipboard unavailable');
+    } finally {
+      field.remove();
+      if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+    }
+  }
+
+  async function copyFromButton(key: string, format: (post: Post) => string) {
+    const attempt = ++copyAttempt;
+    copyFeedback = null;
+    let succeeded = true;
+    try {
+      await copySummaries(format);
+    } catch {
+      succeeded = false;
+    }
+    if (attempt === copyAttempt) copyFeedback = { key, succeeded };
+  }
+
   $effect(() => {
     if (typeof window === 'undefined') return;
     const handler = (e: KeyboardEvent) => {
@@ -327,16 +384,8 @@
         void screenshot();
         return;
       }
-      const fns: Record<string, (post: Post) => string> = {
-        c: shortSummary,
-        C: longSummary,
-        x: superShortSummary,
-        X: superDuperShortSummary,
-      };
-      const fn = fns[e.key];
-      if (!fn) return;
-      const content = visiblePosts.map(fn).join('');
-      navigator.clipboard?.writeText(content).catch(() => {});
+      const option = copyFormats.find(({ key }) => key === e.key);
+      if (option) void copySummaries(option.format).catch(() => {});
     };
     window.addEventListener('keypress', handler);
     return () => window.removeEventListener('keypress', handler);
@@ -504,7 +553,63 @@
       onclick={reset}>Reset</button
     >
   </div>
+  {#if initial.showCopyButtons}
+    <div class="mt-2 text-center">
+      <div
+        role="group"
+        aria-label="Copy shown reviews as Markdown"
+        class="inline-flex"
+        style:--copy-pulse-duration={`${copyFeedbackDuration}ms`}
+      >
+        {#each copyFormats as { key, label, format } (key)}
+          {@const feedback = copyFeedback?.key === key ? copyFeedback : null}
+          <button
+            type="button"
+            class="min-h-11 min-w-11 cursor-pointer bg-gray-700 px-2 py-2 text-gray-100 first:rounded-l-md last:rounded-r-md enabled:hover:bg-gray-600 disabled:cursor-default disabled:opacity-50 xs:px-4"
+            class:copy-succeeded={feedback?.succeeded === true}
+            class:copy-failed={feedback?.succeeded === false}
+            disabled={visiblePosts.length === 0}
+            onclick={() => copyFromButton(key, format)}
+          >{label}</button>
+        {/each}
+      </div>
+      <p class="sr-only" role="status">
+        {#if copyFeedback}
+          {copyFeedback.succeeded ? 'Copied to clipboard.' : 'Couldn’t copy. Try again.'}
+        {/if}
+      </p>
+    </div>
+  {/if}
 </div>
+
+<style>
+  .copy-succeeded {
+    --copy-pulse-color: var(--color-main-700);
+  }
+
+  .copy-failed {
+    --copy-pulse-color: var(--color-red-700);
+  }
+
+  .copy-succeeded,
+  .copy-failed {
+    animation: copy-pulse var(--copy-pulse-duration) ease-in-out;
+  }
+
+  @keyframes copy-pulse {
+    32% {
+      background-color: var(--copy-pulse-color);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .copy-succeeded,
+    .copy-failed {
+      animation: none;
+      background-color: var(--copy-pulse-color);
+    }
+  }
+</style>
 
 <div id="tags" class="tag-list max-w-7xl mx-auto mt-6 mb-6">
   {#each allTags as tag (tag)}
