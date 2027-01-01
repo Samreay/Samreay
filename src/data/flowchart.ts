@@ -443,7 +443,7 @@ export const flowchart: FlowchartData = {
       id: 'd_interesting_tell_me_more',
       prompt: 'Interesting, tell me more.',
       description:
-        'The reader wants complex morality in their traditional fantasy. Do they want an evil path toward a greater good, assassins, a monster haunted armour turned good, or a lich who sees necromancy as freedom?',
+        'The reader wants complex morality in their traditional fantasy. Do they want an evil path toward a greater good, assassins, or monster-haunted armour turned good?',
     },
     {
       id: 'd_pick_your_gimmick',
@@ -800,7 +800,6 @@ export const flowchart: FlowchartData = {
     { id: 'b_last_physicist', reviewId: 'last_physicist' },
     { id: 'b_legend_arch_magus', reviewId: 'legend_arch_magus' },
     { id: 'b_lich_king_baby', reviewId: 'the_lich_king_reincarnates_as_a_baby' },
-    { id: 'b_lich_king_baby_reincarnation', reviewId: 'the_lich_king_reincarnates_as_a_baby' },
     { id: 'b_lightblade', reviewId: 'lightblade' },
     { id: 'b_lightbringer', reviewId: 'lightbringer' },
     { id: 'b_living_forge', reviewId: 'rise_of_the_living_forge' },
@@ -2547,13 +2546,6 @@ export const flowchart: FlowchartData = {
       color: 'teal',
     },
     {
-      id: 'e_d_interesting_tell_me_more_b_lich_king_baby',
-      source: 'd_interesting_tell_me_more',
-      target: 'b_lich_king_baby',
-      label: 'Necromancy is freedom.',
-      color: 'lime',
-    },
-    {
       id: 'e_d_futuristic_sci_fi_b_bobiverse',
       source: 'd_futuristic_sci_fi',
       target: 'b_bobiverse',
@@ -2702,9 +2694,9 @@ export const flowchart: FlowchartData = {
       color: 'indigo',
     },
     {
-      id: 'e_d_baby_reincarnation_b_lich_king_baby_reincarnation',
+      id: 'e_d_baby_reincarnation_b_lich_king_baby',
       source: 'd_baby_reincarnation',
-      target: 'b_lich_king_baby_reincarnation',
+      target: 'b_lich_king_baby',
       label: "Exploit your past as the world's most feared necromancer",
       color: 'emerald',
     },
