@@ -3,10 +3,8 @@ import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import CoverImage from '../../components/CoverImage.astro';
 import NewsletterForm from '../../components/NewsletterForm.astro';
-import ReviewCoverCard from '../../components/ReviewCoverCard.astro';
 import ReviewLinks from '../../components/ReviewLinks.astro';
 import ReviewFlowchartBranch from '../../components/ReviewFlowchartBranch.astro';
-import { getSimilarReviews } from '../../lib/content';
 
 export async function getStaticPaths() {
   const entries = await getCollection('reviews');
@@ -33,8 +31,6 @@ const RATING_TEXT = {
   F: 'Significant issues, did not finish.',
 } as const;
 const ratingText = RATING_TEXT[r];
-
-const similarReviews = getSimilarReviews(entry, allEntries, 4);
 
 // Reddit-ready markdown for the `c` shortcut, built server-side so the page
 // ships one string rather than the formatting logic. `entry.body` is the raw
@@ -87,17 +83,6 @@ const reviewMarkdown =
       </section>
     )}
     <ReviewFlowchartBranch entry={entry} allEntries={allEntries} />
-    {similarReviews.length > 0 && (
-      <div class="mt-20" data-discovery-source="related_reviews" data-placement="similar_tags">
-        <h2 class="text-2xl font-bold text-center mb-8">Books with similar tags</h2>
-        <p class="text-center">(It's literally just tag overlap, nothing that works very well.)</p>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto">
-          {similarReviews.map((similar) => (
-            <ReviewCoverCard entry={similar} />
-          ))}
-        </div>
-      </div>
-    )}
     <div class="mt-20"><NewsletterForm /></div>
   </div>
   <script is:inline define:vars={{ reviewMarkdown }}>
