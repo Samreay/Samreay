@@ -907,13 +907,6 @@ export const flowchart: FlowchartData = {
   ],
   edges: [
     {
-      id: 'e_d_your_mcs_are_b_soul_relic',
-      source: 'd_your_mcs_are',
-      target: 'b_soul_relic',
-      label: 'A sister and brother out to see the world',
-      color: 'orange',
-    },
-    {
       id: 'e_d_your_mcs_are_b_weirkey',
       source: 'd_your_mcs_are',
       target: 'b_weirkey',
@@ -1283,6 +1276,13 @@ export const flowchart: FlowchartData = {
       target: 'd_hell_or_africa',
       label: 'Conflict',
       color: 'orange',
+    },
+    {
+      id: 'e_d_with_plenty_of_b_soul_relic',
+      source: 'd_with_plenty_of',
+      target: 'b_soul_relic',
+      label: 'Wholesome sibling bonding',
+      color: 'green',
     },
     {
       id: 'e_d_in_one_or_build_one_b_seventh_bridge',

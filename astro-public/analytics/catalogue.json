@@ -493,7 +493,6 @@
     "d_in_one_or_build_one": "In one or build one?"
   },
   "rules": [
-    ["d_your_mcs_are", "A sister and brother out to see the world", "soul_relic", "b_soul_relic"],
     ["d_your_mcs_are", "A disgruntled double-isekai'd man and his friends", "weirkey", "b_weirkey"],
     ["d_your_mcs_are", "A man on a quest to transition", "mana_mirror", "b_mana_mirror"],
     ["d_families_are", "Wholesome and supporting", null, "d_your_mcs_are"],
@@ -557,6 +556,7 @@
     ["d_with_plenty_of", "Exploration", null, "d_we_exploring"],
     ["d_with_plenty_of", "Sects", null, "d_in_one_or_build_one"],
     ["d_with_plenty_of", "Conflict", null, "d_hell_or_africa"],
+    ["d_with_plenty_of", "Wholesome sibling bonding", "soul_relic", "b_soul_relic"],
     ["d_in_one_or_build_one", "Build one", "seventh_bridge_to_the_heavens", "b_seventh_bridge"],
     ["d_in_one_or_build_one", "Trademark one", "thousand_li", "b_thousand_li"],
     ["d_in_one_or_build_one", "Be in one", null, "d_how_do_you_like_your_ears"],
