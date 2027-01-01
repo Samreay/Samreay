@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { discoverySummary } from '../../astro-public/analytics/discovery.js';
-import { mapVisits } from '../../astro-public/analytics/flowchart.js';
+import { firstChoiceTree, mapVisits } from '../../astro-public/analytics/flowchart.js';
 import { measuredLoads, measurements } from '../../astro-public/analytics/reviews.js';
 import { periodFor } from '../../astro-public/analytics/period.js';
 
@@ -19,7 +19,7 @@ test('date presets include the last exported day across year and leap-day bounda
 });
 
 // Serve the static files and two tiny, overlapping monthly cohorts without contacting the live site.
-async function openDashboard(t, query = '', additionalEvents = () => []) {
+async function openDashboard(t, query = '', additionalEvents = () => [], additionalJourneys = () => []) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1369, height: 930 } });
@@ -65,21 +65,24 @@ async function openDashboard(t, query = '', additionalEvents = () => []) {
     ];
     const day = month.replace('-', '') + '25';
     const flagged = month === '2027-01';
-    const body = JSON.stringify([
-      {
-        day,
-        browser_no: 7,
-        device: 'mobile',
-        channel: 'Direct',
-        engaged: true,
-        journey,
-        raw_views: 5,
-        score: flagged ? 3 : 0,
-        reasons: flagged ? ['quiz_loops'] : [],
-      },
-    ]);
+    const session = {
+      day,
+      browser_no: 7,
+      device: 'mobile',
+      channel: 'Direct',
+      engaged: true,
+      journey,
+      raw_views: 5,
+      score: flagged ? 3 : 0,
+      reasons: flagged ? ['quiz_loops'] : [],
+    };
+    const rows = [
+      session,
+      ...additionalJourneys(month).map((ev, index) => ({ ...session, browser_no: 8 + index, journey: ev, raw_views: 0 })),
+    ];
+    const body = JSON.stringify(rows);
     months.set('data/' + month + '.json', body);
-    return { month, from: day, through: day, sessions: 1, digest: digest(body) };
+    return { month, from: day, through: day, sessions: rows.length, digest: digest(body) };
   });
   let damage = false;
   await page.route('**/*', async (route) => {
@@ -304,6 +307,224 @@ test('map conversions require a later map click on the same tracked load', () =>
     { ev: [load, pan, click].map((event) => ({ ...event, doc: undefined })) },
   ];
   assert.deepEqual(mapVisits(sessions), { visits: 4, dragged: 2, clicked: 1 });
+});
+
+test('the flowchart Sankey opens fitted across the viewport and respects zoom, pan and filters', async (t) => {
+  const { page, errors } = await openDashboard(t, '?quality=all&range=all#flowchart', (month) => {
+    const january = month === '2027-01';
+    const map = { doc: 4, path: '/reviews/flowchart/' };
+    return [
+      { ...map, ms: 70, event: 'page_view', map_tracking: 1 },
+      { ...map, ms: 80, event: 'flowchart_map_pan' },
+      ...(january ? [] : [{ ...map, ms: 90, event: 'review_discovery', discovery_source: 'flowchart_node', placement: 'map', book: 'gifted' }]),
+      {
+        ms: 100,
+        event: 'flowchart_step',
+        doc: 4,
+        question: 'd_will_you_die',
+        answer: january ? 'No, I will survive (Numbers not required)' : 'Instant death (I want numbers)',
+        step: 2,
+      },
+      ...(january
+        ? []
+        : [
+            {
+              ms: 120,
+              event: 'flowchart_step',
+              doc: 4,
+              question: 'd_system_apocalypse_or_isekai',
+              answer: 'System apocalypse',
+              step: 3,
+            },
+            {
+              ms: 140,
+              event: 'flowchart_step',
+              doc: 4,
+              question: 'd_deliver_pain_via_weapons_or_ma',
+              answer: 'Magic',
+              step: 4,
+            },
+            { ms: 160, event: 'flowchart_step', doc: 4, question: 'd_opness', answer: 'From day one', step: 5 },
+          ]),
+    ];
+  });
+  assert.deepEqual(
+    await page.locator('[role=tab]').evaluateAll((tabs) => tabs.slice(0, 3).map((tab) => tab.id)),
+    ['mapTab', 'flowchartTab', 'ctrTab']
+  );
+  assert.equal(await page.locator('#choiceCount').textContent(), '1 browser answered the opening question');
+  assert.match(await page.locator('#mapVisits').textContent(), /2 of 2 .*1 followed.*50\.0%/);
+  const board = page.locator('#choiceBoard');
+  const checkViewport = async () => {
+    const sizes = await board.evaluate((svg) => ({
+      board: svg.getBoundingClientRect().width,
+      width: innerWidth,
+      height: innerHeight,
+      bottom: svg.closest('#flowchart').getBoundingClientRect().bottom,
+    }));
+    assert.equal(sizes.board, sizes.width);
+    assert.ok(Math.abs(sizes.bottom - sizes.height) <= 1);
+  };
+  await checkViewport();
+  const branches = board.locator('.choice-label strong');
+  assert.deepEqual((await branches.allTextContents()).slice(1), [
+    'Instant death (I want numbers)',
+    'System apocalypse',
+    'Magic',
+    'From day one',
+    'No next answer recorded',
+  ]);
+  const world = page.locator('#choiceWorld');
+  await page.waitForFunction(() => document.querySelector('#choiceWorld').hasAttribute('transform'));
+  const readScale = async () => parseInt(await page.locator('#choiceScale').textContent(), 10);
+  const initialFit = await readScale();
+  const fittedTransform = await world.getAttribute('transform');
+  assert.equal(await page.locator('#choiceMinus').isDisabled(), true);
+  const ribbon = board.locator('.choice-ribbon').nth(1);
+  const ribbonBox = await ribbon.boundingBox();
+  await ribbon.hover({ position: { x: ribbonBox.width - 4, y: ribbonBox.height / 2 } });
+  const tooltip = await page.locator('#choiceTip').innerText();
+  assert.match(tooltip, /System apocalypse/);
+  assert.match(tooltip, /100\.0% of opening group/);
+  assert.match(tooltip, /100\.0% of previous group/);
+  await page.click('#choicePlus');
+  assert.ok((await readScale()) > initialFit);
+  const zoomed = await readScale();
+  const beforePan = await world.getAttribute('transform');
+  await board.press('ArrowRight');
+  assert.notEqual(await world.getAttribute('transform'), beforePan);
+  assert.equal(await readScale(), zoomed);
+
+  const { x, y } = await board.boundingBox();
+  const beforeDrag = await world.getAttribute('transform');
+  await page.mouse.move(x + 25, y + 20);
+  await page.mouse.down();
+  await page.mouse.move(x + 85, y + 42, { steps: 3 });
+  await page.mouse.up();
+  assert.notEqual(await world.getAttribute('transform'), beforeDrag);
+  await page.mouse.wheel(0, -180);
+  await page.waitForFunction((zoom) => parseInt(document.querySelector('#choiceScale').textContent, 10) > zoom, zoomed);
+  await page.click('#choiceFit');
+  assert.equal(await world.getAttribute('transform'), fittedTransform);
+  await page.click('#choiceStart');
+  assert.ok((await readScale()) > initialFit);
+  await page.click('#ctrTab');
+  await page.click('#flowchartTab');
+  await page.waitForFunction(
+    (transform) => document.querySelector('#choiceWorld').getAttribute('transform') === transform,
+    fittedTransform
+  );
+
+  await page.click('#range');
+  await page.click('[data-range="7d"]');
+  await page.waitForURL('**/?quality=all&range=7d#flowchart');
+  assert.match(await page.locator('#mapVisits').textContent(), /1 of 1 .*0 followed/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkViewport();
+  assert.deepEqual((await branches.allTextContents()).slice(1), [
+    'No, I will survive (Numbers not required)',
+    'No next answer recorded',
+  ]);
+  const stop = board.locator('.choice-ribbon.stopped');
+  assert.equal(await stop.count(), 1);
+  assert.equal(await stop.getAttribute('fill'), '#8e98b3');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.selectOption('#qualityFilter', 'human');
+  assert.equal(await page.locator('#choiceEmpty').isVisible(), true);
+  await page.selectOption('#qualityFilter', 'flagged');
+  assert.equal(await page.locator('#choiceCount').textContent(), '1 browser answered the opening question');
+  assert.equal(await board.isVisible(), true);
+  assert.deepEqual(errors, []);
+});
+
+test('the Sankey switch recolours existing ribbons and continuing paths keep their vertical position', async (t) => {
+  const path = (steps) =>
+    steps.map(([question, answer], i) => ({
+      ms: i * 30,
+      event: 'flowchart_step',
+      doc: 1,
+      question,
+      answer,
+      step: i + 2,
+    }));
+  const short = path([['d_will_you_die', 'No, I will survive (Numbers not required)']]);
+  const long = path([
+    ['d_will_you_die', 'Instant death (I want numbers)'],
+    ['d_system_apocalypse_or_isekai', 'System apocalypse'],
+    ['d_deliver_pain_via_weapons_or_ma', 'Magic'],
+    ['d_opness', 'From day one'],
+  ]);
+  const { page, errors } = await openDashboard(t, '?range=all#flowchart', undefined, (month) =>
+    month === '2026-12' ? [short, short, short, long, long] : []
+  );
+  const board = page.locator('#choiceBoard');
+  const split = page.getByRole('button', { name: 'Split share' });
+  const overall = page.getByRole('button', { name: 'Overall share' });
+  assert.equal(await split.getAttribute('aria-pressed'), 'true');
+  assert.match(await page.locator('#choiceLegend').innerText(), /Share at each split/);
+
+  async function ribbonFor(answer) {
+    const item = await board.getByText(answer, { exact: true }).evaluate((label) =>
+      label.closest('[data-choice-item]').dataset.choiceItem
+    );
+    return board.locator(`path[data-choice-item="${item}"]`);
+  }
+  const numbers = await ribbonFor('Instant death (I want numbers)');
+  const apocalypse = await ribbonFor('System apocalypse');
+  const magic = await ribbonFor('Magic');
+  const [numbersFill, splitFill] = await Promise.all([numbers.getAttribute('fill'), apocalypse.getAttribute('fill')]);
+  assert.notEqual(splitFill, numbersFill);
+  const longLane = await Promise.all([apocalypse.getAttribute('d'), magic.getAttribute('d')]);
+  for (const d of longLane) {
+    const [start, curve] = d.split('C');
+    assert.ok(Math.abs(Number(start.trim().split(' ').at(-1)) - Number(curve.trim().split(/\s+/)[5])) < 0.01);
+  }
+  const world = page.locator('#choiceWorld');
+  await page.waitForFunction(() => document.querySelector('#choiceWorld').hasAttribute('transform'));
+  const transform = await world.getAttribute('transform');
+  await overall.click();
+  assert.equal(await overall.getAttribute('aria-pressed'), 'true');
+  assert.match(await page.locator('#choiceLegend').innerText(), /Share of opening group/);
+  assert.equal(await apocalypse.getAttribute('fill'), numbersFill);
+  assert.equal(await apocalypse.getAttribute('d'), longLane[0]);
+  assert.equal(await world.getAttribute('transform'), transform);
+  await split.click();
+  assert.equal(await apocalypse.getAttribute('fill'), splitFill);
+  assert.deepEqual(errors, []);
+});
+
+test('first-choice counts survive repeats, backtracking, restarts and separate documents', () => {
+  const root = 'd_will_you_die';
+  const step = (question, answer, depth, doc = 1) => ({ event: 'flowchart_step', question, answer, step: depth, doc });
+  const yes = step(root, 'Yes', 2);
+  const no = step(root, 'No', 2);
+  const next = step('numbers', 'LitRPG', 3);
+  const tree = firstChoiceTree(
+    [
+      {
+        browser: 1,
+        ev: [step('d_start', 'Continue', 1), yes, { ...next, doc: 2 }, next, { event: 'quiz_back', doc: 1 }, no],
+      },
+      { browser: 1, ev: [no] },
+      { browser: 2, ev: [yes, { event: 'quiz_restart', doc: 1 }, no, next] },
+      { browser: 3, ev: [yes, { ...next, doc: 2 }] },
+      { browser: 4, ev: [no] },
+      { browser: 5, ev: [step('d_start', 'Continue', 1), next] },
+    ],
+    [
+      [root, 'Yes', null, 'numbers'],
+      [root, 'No', 'cultivation', 'b_cultivation'],
+      ['numbers', 'LitRPG', 'a', 'b_a'],
+    ]
+  );
+  assert.equal(tree.total, 4);
+  const [numbers, cultivation] = [...tree.choices.values()];
+  assert.equal(numbers.count, 3);
+  assert.equal(numbers.next.total, 3);
+  assert.equal([...numbers.next.choices.values()][0].count, 1);
+  assert.equal(cultivation.count, 1);
+  assert.equal(cultivation.book, 'cultivation');
+  assert.equal(cultivation.next, null);
 });
 
 test('traffic quality follows the date range across all tabs without renumbering replays', async (t) => {

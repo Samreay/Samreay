@@ -105,9 +105,51 @@
       <p role="status" id="noSessions" hidden>No sessions match these dates and traffic filter.</p>
 
       <section id="flowchart" role="tabpanel" aria-labelledby="flowchartTab" hidden>
-        <div class="panel pad">
-          <h2>Manual flowchart exploration</h2>
-          <p id="mapVisits"></p>
+        <div class="panel">
+          <div class="choice-intro pad row">
+            <div>
+              <h2 id="choiceTitle">Flowchart first choices</h2>
+              <p id="choiceCount"></p>
+              <p id="mapVisits"></p>
+            </div>
+            <div class="group" id="choiceTools" aria-label="Sankey view" role="group" hidden>
+              <div class="group" id="choiceColour" role="group" aria-label="Colour ribbons by">
+                <button type="button" value="split" aria-pressed="true">Split share</button>
+                <button type="button" value="overall" aria-pressed="false">Overall share</button>
+              </div>
+              <button type="button" id="choiceStart">Start</button>
+              <button type="button" id="choiceFit" data-icon="fit">Fit all</button>
+              <div class="choice-zoom group">
+                <button type="button" id="choiceMinus" data-icon="minus" aria-label="Zoom out"></button>
+                <output id="choiceScale" aria-label="Zoom level"></output>
+                <button type="button" id="choicePlus" data-icon="plus" aria-label="Zoom in"></button>
+              </div>
+            </div>
+          </div>
+          <p class="pad" id="choiceEmpty" role="status" hidden>No answers to the opening question in this selection.</p>
+          <div class="choice-body" id="choiceBody" hidden>
+            <svg
+              id="choiceBoard"
+              tabindex="0"
+              role="img"
+              aria-labelledby="choiceTitle"
+              aria-describedby="choiceSummary choiceHelp choiceLegend"
+            >
+              <desc id="choiceSummary"></desc>
+              <g id="choiceWorld"></g>
+            </svg>
+            <div id="choiceTip" hidden></div>
+            <div class="choice-note pad row">
+              <p id="choiceHelp">
+                Drag or use the arrow keys to pan. Scroll, pinch or use + and − to zoom. Ribbon width shows browser count.
+                Grey marks paths with no further recorded answer.
+              </p>
+              <small class="choice-legend" id="choiceLegend">
+                <span id="choiceLegendLabel">Share at each split</span>
+                <span>0%</span><span id="choiceRamp" aria-hidden="true"></span><span>100%</span>
+              </small>
+            </div>
+          </div>
         </div>
       </section>
       <div id="ctr" role="tabpanel" hidden></div>

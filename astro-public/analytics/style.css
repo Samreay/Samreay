@@ -678,7 +678,7 @@ a {
     transition: none !important;
   }
 }
-.wrap:has(#traffic:not([hidden])) {
+.wrap:has(:is(#traffic, #flowchart):not([hidden])) {
   width: 100%;
   max-width: none;
   padding: 0;
@@ -686,6 +686,8 @@ a {
   height: 100dvh;
   display: flex;
   flex-direction: column;
+}
+.wrap:has(#traffic:not([hidden])) {
   overflow: hidden;
 }
 .wrap:has(#traffic:not([hidden])) header {
@@ -1967,5 +1969,190 @@ header:has(+ #periodPicker:popover-open) #range,
   .wrap header nav button,
   .wrap:has(#traffic:not([hidden])) header nav button {
     font-size: 12px;
+  }
+}
+
+.wrap:has(#flowchart:not([hidden])) {
+  min-height: 340px;
+}
+.wrap:has(#flowchart:not([hidden])) > header {
+  flex: none;
+  padding-inline: clamp(12px, 1.8vw, 32px);
+}
+#flowchart,
+#flowchart > .panel,
+.choice-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#flowchart > .panel {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.choice-intro {
+  flex: none;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.choice-intro p {
+  margin-top: 4px;
+}
+.choice-body,
+#choiceEmpty {
+  background: radial-gradient(ellipse at 25% 36%, #29244065, transparent 70%);
+}
+.choice-body {
+  position: relative;
+}
+#choiceBoard {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background-image: radial-gradient(#aaaae01c 1px, transparent 1px);
+  background-size: 21px 21px;
+}
+#choiceBoard.dragging {
+  cursor: grabbing;
+}
+#choiceBoard:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: -2px;
+}
+#choiceTools {
+  gap: 7px;
+}
+#choiceColour {
+  gap: 0;
+  flex-wrap: nowrap;
+}
+#choiceColour button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+#choiceColour button:last-child {
+  margin-left: -1px;
+  border-radius: 0 7px 7px 0;
+}
+#choiceColour button[aria-pressed='true'] {
+  position: relative;
+  border-color: #574a80;
+  background: #29243c;
+  color: var(--purple);
+}
+.choice-zoom {
+  gap: 3px;
+  flex-wrap: nowrap;
+}
+.choice-zoom button {
+  width: 32px;
+  padding: 0;
+}
+#choiceScale {
+  min-width: 43px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+}
+.choice-ribbon {
+  fill-opacity: 0.64;
+}
+.choice-ribbon.stopped {
+  fill-opacity: 0.26;
+}
+.choice-overview .choice-ribbon {
+  fill-opacity: 0.79;
+}
+.choice-overview .choice-ribbon.stopped {
+  fill-opacity: 0.33;
+}
+.choice-ribbon:hover {
+  fill-opacity: 0.97;
+}
+.choice-ribbon.stopped:hover {
+  fill-opacity: 0.65;
+}
+.choice-rail {
+  fill: var(--flow-color);
+}
+.choice-label-hit {
+  fill: transparent;
+}
+#choiceBoard foreignObject {
+  pointer-events: none;
+}
+.choice-label {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  color: var(--ink);
+  line-height: 1.2;
+  text-shadow: 0 0 4px #10121e, 0 0 7px #10121e, 0 0 11px #10121e;
+}
+.choice-label strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+  font-weight: 650;
+}
+.choice-label span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: #e1dced;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choice-label b {
+  color: color-mix(in oklab, var(--flow-color) 67%, var(--ink));
+  font-size: 11px;
+  font-weight: 650;
+}
+.choice-overview .choice-deep-label {
+  display: none;
+}
+#choiceTip {
+  position: absolute;
+  z-index: 1;
+  max-width: min(290px, calc(100% - 16px));
+  padding: 8px 10px;
+  border: 1px solid #514967;
+  border-radius: 7px;
+  background: #1b1a29;
+  box-shadow: 0 6px 18px #08081066;
+  color: var(--ink);
+  white-space: pre-line;
+  pointer-events: none;
+  font-size: 12px;
+}
+.choice-note {
+  flex: none;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+}
+.choice-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#choiceRamp {
+  width: 100px;
+  height: 7px;
+  border-radius: 3px;
+}
+@media (max-width: 540px) {
+  #flowchart .pad {
+    padding: 10px 12px;
   }
 }
