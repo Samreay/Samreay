@@ -94,7 +94,15 @@ For an overall click-through rate, count distinct directory visitors who clicked
 
 The unlisted report lives at [cosmiccoding.com.au/analytics/](https://cosmiccoding.com.au/analytics/). Astro copies `astro-public/analytics/` to the static site. The report has its own HTML, omits the analytics tag and requests `noindex`. Anyone can download the session journeys and earlier versions from Git. Keep the original local report, Google credentials and raw GA exports outside the repository.
 
-The date range and traffic filter apply to all five tabs. **Likely human** and **Last 30 days** are the defaults. Both **Last 7 days** and **Last 30 days** include the latest exported session date and stop at the start of available data. **All time** loads every month. **Custom range** includes both dates, so choosing the same date twice shows a single day. The report URL retains the selection. A session belongs to the date of its first observed event. Browser numbers deduplicate visits within the same export, including across months. They can change after a refresh. Saved map positions stay in the current browser.
+The date range and traffic filter apply to every tab. **Likely human** and **Last 30 days** are the defaults. Both **Last 7 days** and **Last 30 days** include the latest exported session date and stop at the start of available data. **All time** loads every month. **Custom range** includes both dates, so choosing the same date twice shows a single day. The report URL retains the selection. A session belongs to the date of its first observed event. Browser numbers deduplicate visits within the same export, including across months. They can change after a refresh. Saved map positions stay in the current browser.
+
+### Manual flowchart exploration
+
+The **Flowchart** tab counts each flowchart page load with `map_tracking=1` and a document number as one tracked visit. The first mouse or single-finger drag that moves the main canvas at least 40 CSS pixels emits `flowchart_map_pan`. The first percentage uses tracked visits as its denominator. The second counts dragged visits with at least one later review click on a map card in that same document and session. Zooming, minimap navigation, quiz animations and search jumps are excluded. A click records an attempt to open a review.
+
+The session export also includes estimated viewing stops as `flowchart_map_stop` with a `map_node` ID. After one second at rest at 25% zoom or higher, the site compares camera travel with the direction and length of nearby connections in either direction. It favours movement from the previous stop and skips ambiguous matches.
+
+On the **Traffic map**, the Flowchart selector switches between **Combined** (default), **Quiz only** and **Manual only**. It filters flowchart steps in the network and replay. Page views, clicks and session totals still cover the selected sessions. Question tooltips show quiz answers and inferred stops in the current mode. Dashed arrows connect inferred stops, solid arrows connect recorded steps and dotted lines show site structure. A book labelled “map card” represents an inferred stop on the flowchart. Opening its review produces a separate page view.
 
 ### Daily refresh
 

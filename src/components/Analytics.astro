@@ -29,6 +29,7 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
         ...eventParams,
         // Also identifies loads with the new measurement available, even with zero activity.
         ...(canMeasure && { review_words: body.textContent.match(/\S+/g)?.length ?? 0 }),
+        ...(document.querySelector('.flowchart-page') && { map_tracking: 1 }),
         page_location: window.location.href.split('#')[0],
         page_title: document.title,
         page_referrer: document.referrer,

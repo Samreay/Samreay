@@ -91,7 +91,9 @@ test('retains flagged sessions, discovery and quiz context without raw identifie
   const dir = await directory(t);
   const path = '/reviews/flowchart/';
   const events = [
-    { event: 'page_view' },
+    { event: 'page_view', map_tracking: 1 },
+    { event: 'flowchart_map_pan' },
+    { event: 'flowchart_map_stop', map_node: 'd_will_you_die' },
     { event: 'quiz_start', question: 'd_start', step: 1 },
     { event: 'flowchart_step', question: 'd_start', next_question: 'd_next', answer: 'Yes', step: 1 },
     { event: 'quiz_back', question: 'd_start', step: 1 },

@@ -108,13 +108,39 @@ try {
       });
     }
   });
+  await page.goto('/reviews/flowchart/');
   await stayOnPage();
-  const related = page.locator('[data-discovery-source="related_reviews"] a').first();
-  const destination = (await related.getAttribute('href')).split('/')[2];
-  await related.press('Enter');
+  const pane = page.locator('.svelte-flow__pane');
+  await pane.waitFor();
+  assert.equal((await events('page_view'))[0].map_tracking, 1);
+  const drag = async (dx, dy) => {
+    const { x, y, width, height } = await pane.boundingBox();
+    const left = x + width * 0.4;
+    const top = y + height * 0.48;
+    await page.mouse.move(left, top);
+    await page.mouse.down();
+    await page.mouse.move(left + dx, top + dy, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(50);
+  };
+  await drag(8, 0);
+  assert.deepEqual(await events('flowchart_map_pan'), []);
+  // Follow the first edge with the destination offset from the viewport centre.
+  await drag(310, -113);
+  assert.equal((await events('flowchart_map_pan')).length, 1);
+  await page.waitForFunction(() => window.dataLayer.some((args) => args[1] === 'flowchart_map_stop'), null, { timeout: 3000 });
+  assert.deepEqual((await events('flowchart_map_stop')).map((e) => e.map_node), ['d_will_you_die']);
+  await drag(-310, 113);
+  assert.equal((await events('flowchart_map_pan')).length, 1);
+  assert.deepEqual(await events('flowchart_step'), []);
+
+  // Check the same discovery event used to count visits with a later map click.
+  const card = page.locator('.book-node a[href="/reviews/cradle/"]');
+  await card.press('Enter');
   const [discovery] = await events('review_discovery');
-  assert.equal(discovery.review_id, destination);
-  assert.equal(discovery.discovery_source, 'related_reviews');
+  assert.equal(discovery.review_id, 'cradle');
+  assert.equal(discovery.discovery_source, 'flowchart_node');
+  assert.equal(discovery.placement, 'map');
 
   for (const path of ['/blogs/book-magnets/', '/tutorials/union_operators/', '/artists/']) {
     await page.goto(path);
@@ -240,6 +266,7 @@ try {
   assert.equal((await events('quiz_start')).length, 1);
   await page.locator('.quiz-hud__choice').first().click();
   assert.ok((await events('flowchart_step')).at(-1).next_question);
+  assert.deepEqual(await events('flowchart_map_pan'), []);
   assert.equal((await events('page_view')).length, 1);
   await page.goto('/reviews/book_of_the_dead/');
   await page.locator('.branch-decision').first().click();
@@ -261,6 +288,7 @@ try {
   assert.equal(mapFilter.filter_type, 'flowchart_search');
   assert.equal(mapFilter.filter_value, 'active');
   assert.equal(mapFilter.result_count, 0);
+  assert.deepEqual(await events('flowchart_map_pan'), []);
 
   // Exercise the foreground timer deterministically, including a user who opens a
   // link in another tab before reaching 15 seconds and then resumes reading.

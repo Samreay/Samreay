@@ -14,6 +14,8 @@ WITH raw AS (
  (SELECT value.int_value FROM UNNEST(event_params) WHERE key='review_words') AS review_words,
  (SELECT value.int_value FROM UNNEST(event_params) WHERE key='review_active_seconds') AS active_seconds,
  (SELECT value.string_value FROM UNNEST(event_params) WHERE key='question') AS question,
+ (SELECT value.int_value FROM UNNEST(event_params) WHERE key='map_tracking') AS map_tracking,
+ (SELECT value.string_value FROM UNNEST(event_params) WHERE key='map_node') AS map_node,
  (SELECT value.string_value FROM UNNEST(event_params) WHERE key='answer') AS answer,
  (SELECT value.string_value FROM UNNEST(event_params) WHERE key='next_question') AS next_question,
  (SELECT value.string_value FROM UNNEST(event_params) WHERE key='discovery_source') AS discovery_source,
@@ -54,7 +56,7 @@ WITH raw AS (
  COUNT(DISTINCT IF(event='page_view' AND REGEXP_CONTAINS(path,r'^/reviews/[^/]+/?$') AND book IS NOT NULL,path,NULL)) AS titles,
  COUNTIF(event IN ('review_interaction','review_engaged','review_outbound_click')) AS interactions,
  TO_JSON_STRING(ARRAY_AGG(STRUCT(ms,event,path,doc,book,platform,position,question,answer,step,next_question,discovery_source,placement,
- artist_id,artist_name,artist_platform,home_book_title,book_volume,review_words,active_seconds,
+ artist_id,artist_name,artist_platform,home_book_title,book_volume,review_words,active_seconds,map_tracking,map_node,
  -- Keep visits before the home page cover tracking rollout out of its denominator.
  IF(event='page_view' AND path='/' AND ts >= UNIX_MICROS(TIMESTAMP '2026-12-22 00:58:51+00'), TRUE, NULL) AS home_tracked,
  IF(event='page_view' AND REGEXP_CONTAINS(path,r'^/(blogs|tutorials)/[^/]+'),title,NULL) AS title,

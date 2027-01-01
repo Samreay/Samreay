@@ -18,6 +18,8 @@
   import type { FlowNode, FlowEdge, BookNodePayload, DecisionNodePayload } from '../../lib/flowchart-layout';
   import { RelaxSimulator } from '../../lib/flowchart-relax';
   import { searchTracker } from '../../lib/reviewAnalytics';
+  import { inferMapStop } from '../../lib/flowchartNavigation';
+  import type { OnMove, Viewport } from '@xyflow/system';
   import type { EdgeSpec } from '../../lib/flowchart-relax';
 
   let {
@@ -206,6 +208,7 @@
 
   function fitMatchedBooks(): void {
     if (!matchedNodeIds) return;
+    resetMapStop();
     const bookIds = nodes
       .filter((n) => n.type === 'book' && matchedNodeIds!.has(n.id))
       .map((n) => n.id);
@@ -247,6 +250,7 @@
   });
 
   function _flyToNode(nodeId: string): void {
+    resetMapStop();
     _flyToImpl?.(nodeId);
   }
 
@@ -526,6 +530,56 @@
   let canvasWidth = $state(0);
   let canvasHeight = $state(0);
   const isMobile = $derived(canvasWidth > 0 && canvasWidth < 768);
+  let recordedPan = false;
+  let dragStart: Viewport | undefined;
+  let journeyStart: Viewport | undefined;
+  let lastStop: string | undefined;
+  let stopTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function resetMapStop() {
+    clearTimeout(stopTimer);
+    dragStart = journeyStart = undefined;
+    lastStop = undefined;
+  }
+  onDestroy(resetMapStop);
+
+  const startMove: OnMove = (event, viewport) => {
+    clearTimeout(stopTimer);
+    const singleTouch = event?.type === 'touchstart' && 'touches' in event && event.touches.length === 1;
+    if (quizMode || !window.trackReviewEvent || (event?.type !== 'mousedown' && !singleTouch)) {
+      resetMapStop();
+      return;
+    }
+    dragStart = viewport;
+  };
+
+  const endMove: OnMove = (event, viewport) => {
+    const start = dragStart;
+    dragStart = undefined;
+    const released = event?.type === 'mouseup' || event?.type === 'touchend';
+    if (!start || start.zoom !== viewport.zoom || quizMode || !released) {
+      resetMapStop();
+      return;
+    }
+    if (Math.hypot(start.x - viewport.x, start.y - viewport.y) >= 40) {
+      if (!recordedPan) {
+        window.trackReviewEvent?.('flowchart_map_pan', {});
+        recordedPan = true;
+      }
+      journeyStart ??= start;
+    }
+    // Combine consecutive swipes until the reader pauses.
+    if (!journeyStart) return;
+    stopTimer = setTimeout(() => {
+      if (!journeyStart || quizMode || document.hidden) return;
+      const canvas = { width: canvasWidth, height: canvasHeight };
+      const node = inferMapStop(_nodePos, initialEdges, canvas, journeyStart, viewport, lastStop);
+      journeyStart = undefined;
+      if (node && node !== lastStop) window.trackReviewEvent?.('flowchart_map_stop', { map_node: node });
+      lastStop = node;
+    }, 1000);
+  };
+
   const initialViewport = $derived.by(() => {
     const x = canvasWidth / 2;
     const y = canvasHeight / 2;
@@ -842,6 +896,11 @@
   }
 </script>
 
+<svelte:document
+  onvisibilitychange={resetMapStop}
+  ontouchstartcapture={(event) => { if (event.touches.length > 1) resetMapStop(); }}
+/>
+
 <div
   class="flowchart-canvas"
   bind:clientWidth={canvasWidth}
@@ -866,6 +925,8 @@
       edgesReconnectable={false}
       elementsSelectable={isDev && !quizPanDisabled}
       panOnDrag={!quizPanDisabled}
+      onmovestart={startMove}
+      onmoveend={endMove}
       zoomOnScroll={!quizPanDisabled}
       zoomOnPinch={!quizPanDisabled}
       zoomOnDoubleClick={!quizPanDisabled}

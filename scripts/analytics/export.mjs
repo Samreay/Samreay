@@ -57,7 +57,9 @@ async function query() {
 
 // Only the fields used by the public visualisation can cross this boundary.
 const columns = {
-  page_view: ['title', 'home_tracked', 'review_words'],
+  page_view: ['title', 'home_tracked', 'review_words', 'map_tracking'],
+  flowchart_map_pan: [],
+  flowchart_map_stop: ['map_node'],
   flowchart_step: ['question', 'answer', 'step', 'next_question'],
   quiz_start: ['question', 'step'],
   quiz_restart: ['question', 'step'],

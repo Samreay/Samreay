@@ -30,6 +30,8 @@
         <nav role="tablist" aria-label="Analytics">
           <button role="tab" aria-selected="true" aria-controls="traffic" id="mapTab" data-icon="map">
             Traffic map</button
+          ><button role="tab" aria-selected="false" aria-controls="flowchart" id="flowchartTab" data-icon="flowchart">
+            Flowchart</button
           ><button role="tab" aria-selected="false" aria-controls="ctr" id="ctrTab" data-icon="bars">Review CTR</button
           ><button role="tab" aria-selected="false" aria-controls="artists" id="artistsTab" data-icon="Artists">
             Artist links</button
@@ -102,6 +104,12 @@
       </p>
       <p role="status" id="noSessions" hidden>No sessions match these dates and traffic filter.</p>
 
+      <section id="flowchart" role="tabpanel" aria-labelledby="flowchartTab" hidden>
+        <div class="panel pad">
+          <h2>Manual flowchart exploration</h2>
+          <p id="mapVisits"></p>
+        </div>
+      </section>
       <div id="ctr" role="tabpanel" hidden></div>
       <section id="discovery" role="tabpanel" aria-labelledby="discoveryTab" hidden>
         <div class="panel">
@@ -386,8 +394,15 @@
               ><span class="key" id="ownKey" hidden><i style="color: #ff978c"></i>My books</span
               ><span class="key"><i style="color: #ffbd80"></i>Outbound</span>
             </div>
-            <span class="muted">Solid arrows show traffic · Dashes show site structure</span>
+            <span class="muted line-key"><span>Recorded</span><span>Inferred</span><span>Site structure</span></span>
             <div class="group">
+              <label class="flow-mode">Flowchart
+                <select id="flowMode" aria-label="Flowchart navigation">
+                  <option value="combined">Combined</option>
+                  <option value="quiz">Quiz only</option>
+                  <option value="manual">Manual only</option>
+                </select>
+              </label>
               <button id="physics" aria-expanded="false" aria-controls="physicsBox">Physics</button
               ><label id="ruleToggle"><input type="checkbox" checked id="links" /> Quiz links</label
               ><label id="sectionToggle" title="Connect blog posts and tutorials to their section pages"
@@ -419,10 +434,15 @@
         Force layout keeps quiz questions on the left and book reviews on the right. Recommended books tend to line up
         with their questions. Move Column pull towards Free to let the groups mix. It also uses the paths people took
         and spaces nodes apart to keep them readable. Select a book or question for its direct matches on this map.
-        Toggle Quiz links to show or hide all matches. Selecting a node always reveals its matches. Purple dashes show
+        Toggle Quiz links to show or hide all matches. Selecting a node always reveals its matches. Purple dots show
         recommendations from the site’s 22 December 2026 quiz rules. The Section links toggle connects blog posts to
-        Blogs in gold and tutorials to Tutorials in blue whenever both ends are visible. Solid arrows and replay use
-        only recorded transitions. Traffic updates daily.
+        Blogs in gold and tutorials to Tutorials in blue whenever both ends are visible. Traffic updates daily.
+      </p>
+      <p>
+        Flowchart navigation defaults to Combined. Quiz only shows answered questions. Manual only shows likely
+        stops after dragging the map. Each mode keeps ordinary page views and clicks in the network and replay.
+        Solid arrows show recorded steps. Dashed arrows touch an inferred stop. Hover or select a question to
+        compare answers and estimated stops. A map card is a possible viewing stop before a review opens.
       </p>
       <p>
         The map opens with all outbound clicks already in orbit. Select Replay to watch the journeys from the beginning.
@@ -448,7 +468,7 @@
         including repeat journeys. Select an edge for its direction, total transitions and distinct sessions. In Grouped
         layout, collapse a group with its minus control to combine edges. Blog posts and tutorials use the titles from
         page views. Artists show outbound clicks from the directory. Repeated views of the same path are folded, and
-        quiz answers stay in the flowchart until a new page or a new quiz run. Quiz nodes count answers.
+        flowchart questions can appear in both quiz and manual paths.
       </p>
       <p>
         Review clicks use the review recorded on the click, even when the session has no corresponding page view. A

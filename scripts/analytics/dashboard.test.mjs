@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { discoverySummary } from '../../astro-public/analytics/discovery.js';
+import { mapVisits } from '../../astro-public/analytics/flowchart.js';
 import { measuredLoads, measurements } from '../../astro-public/analytics/reviews.js';
 import { periodFor } from '../../astro-public/analytics/period.js';
 
@@ -18,7 +19,7 @@ test('date presets include the last exported day across year and leap-day bounda
 });
 
 // Serve the static files and two tiny, overlapping monthly cohorts without contacting the live site.
-async function openDashboard(t, query = '') {
+async function openDashboard(t, query = '', additionalEvents = () => []) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1369, height: 930 } });
@@ -60,6 +61,7 @@ async function openDashboard(t, query = '') {
         artist_name: 'Test Artist',
         artist_platform: 'website',
       },
+      ...additionalEvents(month),
     ];
     const day = month.replace('-', '') + '25';
     const flagged = month === '2027-01';
@@ -147,7 +149,7 @@ test('outbound orbits follow their icons through zoom, pan and resize', async (t
   assert.deepEqual(errors, []);
 });
 
-test('the shared reporting period updates all five tabs and deduplicates browsers across months', async (t) => {
+test('the shared reporting period updates the dashboard and deduplicates browsers across months', async (t) => {
   const { page, errors, damageExport } = await openDashboard(t, '?quality=all');
   assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/);
   const choose = async (preset) => {
@@ -226,6 +228,82 @@ test('the shared reporting period updates all five tabs and deduplicates browser
   await page.reload();
   await page.waitForSelector('#loading a');
   assert.equal(await page.locator('#metrics').isVisible(), false);
+});
+
+test('traffic map separates quiz answers and inferred stops on shared routes', async (t) => {
+  const { page, errors } = await openDashboard(t, '?quality=all&range=all', (month) => {
+    const path = '/reviews/flowchart/';
+    const manual = month === '2027-01';
+    const steps = ['d_will_you_die', 'd_system_apocalypse_or_isekai'];
+    return [
+      { ms: 100, event: 'page_view', path, doc: 5, map_tracking: 1 },
+      { ms: 120, event: 'flowchart_map_pan', path, doc: 5 },
+      ...steps.map((id, i) => ({
+        ms: 150 + i, doc: 5, path,
+        ...(manual
+          ? { event: 'flowchart_map_stop', map_node: id }
+          : { event: 'flowchart_step', question: id, answer: 'Yes', step: i + 1 }),
+      })),
+      { ms: 200, event: 'flowchart_map_stop', map_node: 'b_dcc', path, doc: 5 },
+      { ms: 250, event: 'page_view', path: '/reviews/dungeon_crawler_carl/', doc: 6 },
+    ];
+  });
+  assert.match(await page.locator('#mapVisits').textContent(), /2 of 2 .*0 followed/);
+  const mode = page.getByLabel('Flowchart navigation');
+  const question = page.locator('#map .node[aria-label^="Will you die"]');
+  const route = page.locator('#map .edge[aria-label^="Will you die"]');
+  const card = page.locator('#map .node[aria-label*="Dungeon Crawler Carl (map card)"]');
+  const review = page.locator('#map .node[data-kind="book"][aria-label^="Dungeon Crawler Carl"]');
+  const hover = async (locator) => {
+    await locator.dispatchEvent('pointermove', { pointerType: 'mouse', clientX: 150, clientY: 150 });
+    return page.locator('#tip').innerText();
+  };
+  assert.equal(await mode.inputValue(), 'combined');
+  assert.equal(await card.count(), 1);
+  assert.equal(await review.getAttribute('aria-label'), 'Dungeon Crawler Carl, 2');
+  assert.match(await hover(question), /1 quiz answer · 1 inferred stop/);
+  assert.equal(await route.count(), 2);
+  const wires = await route.locator('.wire').evaluateAll((paths) =>
+    paths.map((p) => ({ line: getComputedStyle(p).strokeDasharray, path: p.getAttribute('d') }))
+  );
+  assert.equal(wires[0].line, 'none');
+  assert.notEqual(wires[1].line, 'none');
+  assert.notEqual(wires[0].path, wires[1].path);
+  assert.match(await hover(route.last()), /1 recorded · 1 inferred/);
+  await page.selectOption('#find', 'qd_will_you_die');
+  assert.match(await page.locator('#info').innerText(), /1 quiz answer · 1 inferred stop/);
+  await mode.selectOption('quiz');
+  assert.equal(await page.locator('#map .inferred').count(), 0);
+  assert.equal(await card.count(), 0);
+  assert.match(await hover(question), /1 quiz answer · 0 inferred stops/);
+  await mode.selectOption('manual');
+  assert.equal(await route.count(), 1);
+  assert.equal(await route.locator('.wire').evaluate((p) => p.closest('.edge').classList.contains('inferred')), true);
+  assert.match(await hover(question), /0 quiz answers · 1 inferred stop/);
+  assert.equal(await review.count(), 1);
+  await page.selectOption('#layout', 'groups');
+  await page.locator('[data-fold="quiz"]').press('Enter');
+  assert.match(await hover(page.locator('#map .node[data-kind="quiz"]')), /0 quiz answers · 4 inferred stops/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('#filters');
+  await page.click('#reset');
+  assert.equal(await mode.inputValue(), 'combined');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(errors, []);
+});
+
+test('map conversions require a later map click on the same tracked load', () => {
+  const load = { event: 'page_view', doc: 1, path: '/reviews/flowchart/', map_tracking: 1 };
+  const pan = { event: 'flowchart_map_pan', doc: 1, path: '/reviews/flowchart' };
+  const click = { ...pan, event: 'review_discovery', discovery_source: 'flowchart_node', placement: 'map' };
+  const sessions = [
+    { ev: [load, pan, pan, { ...load, doc: 2 }, click, click] },
+    { ev: [load, click, pan, { ...click, doc: 2 }, { ...click, placement: 'list' }, { ...click, discovery_source: 'flowchart_quiz' }] },
+    { ev: [load, click] },
+    { ev: [{ ...load, map_tracking: undefined }, pan, click] },
+    { ev: [load, pan, click].map((event) => ({ ...event, doc: undefined })) },
+  ];
+  assert.deepEqual(mapVisits(sessions), { visits: 4, dragged: 2, clicked: 1 });
 });
 
 test('traffic quality follows the date range across all tabs without renumbering replays', async (t) => {

@@ -1,5 +1,6 @@
 import { setupPeriod } from './period.js';
 import { showDiscovery, suspicious } from './discovery.js';
+import { attachFlowchartChoices } from './flowchart.js';
 import { attachCTR } from './reviews.js';
 
 async function fetchJSON(path, digest) {
@@ -180,6 +181,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   const paths = {
     discovery: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16 8l-2.5 5.5L8 16l2.5-5.5Z',
     map: 'M6 7l11 5M6 17l11-5 M6 4a3 3 0 1 0 .1 0 M6 14a3 3 0 1 0 .1 0M18 9a3 3 0 1 0 .1 0',
+    flowchart: 'M3 8v8m18-12v6m0 4v6M3 10c9 0 9-3 18-3M3 14c9 0 9 3 18 3',
     bars: 'M4 20V10h3v10z M11 20V4h3v16z M18 20V13h3v7z',
     upload: 'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
     help: 'M12 3a9 9 0 1 0 .1 0 M9 9c0-4 7-3 6 0-.3 2-3 2-3 5m0 3v.2',
@@ -409,12 +411,15 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     artistSummary();
   }
 
-  function getRoute(s) {
+  const mapBooks = new Map(rules.filter(([, , slug]) => slug).map(([, , slug, id]) => [id, slug]));
+  function getRoute(s, mode) {
     const a = [];
+    let gap = false;
     let previous = '',
       last = null;
     function visit(id, kind, name, e, split = false) {
-      const n = { id, kind, name, e, split };
+      const n = { id, kind, name, e, split: split || gap };
+      gap = false;
       a.push(n);
       last = n;
     }
@@ -429,17 +434,27 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     }
     for (const e of s.ev) {
       if (e.event === 'page_view') {
-        if (page(e).key !== previous || !last || outbound(last)) source(e);
+        if (page(e).key !== previous || !last || outbound(last) || (last.kind === 'quiz' && e.doc !== last.e.doc))
+          source(e);
       }
-      if (e.event === 'flowchart_step') {
-        if (last?.kind !== 'quiz' || (e.step === 1 && last.id !== 'map'))
-          source({ path: '/reviews/flowchart/', event: 'context' });
-        visit(
-          'q' + e.question,
-          'quiz',
-          Object.hasOwn(questions, e.question) ? questions[e.question] : pretty(e.question?.replace(/^d_/, '')),
-          e
-        );
+      const stop = e.event === 'flowchart_map_stop';
+      if (stop || e.event === 'flowchart_step') {
+        const id = stop ? e.map_node : e.question;
+        if (typeof id !== 'string' || !id) continue;
+        if ((stop && mode === 'quiz') || (!stop && mode === 'manual')) {
+          // Avoid drawing a shortcut between two visible steps across a hidden branch.
+          gap = last?.kind === 'quiz' && last.id !== 'map';
+          continue;
+        }
+        const otherTab = e.doc && last?.e.doc && e.doc !== last.e.doc;
+        if (last?.kind !== 'quiz' || (e.step === 1 && last.id !== 'map') || otherTab)
+          source({ path: '/reviews/flowchart/', event: 'context', doc: e.doc });
+        // A card visible on the map doesn't count as loading its review.
+        if (stop && (mapBooks.has(id) || id.startsWith('b_'))) {
+          visit('card/' + id, 'quiz', title(mapBooks.get(id) || id.slice(2)) + ' (map card)', e);
+        } else {
+          visit('q' + id, 'quiz', Object.hasOwn(questions, id) ? questions[id] : pretty(id?.replace(/^d_/, '')), e);
+        }
       }
       if (homeBookClick(e)) {
         if (last?.id !== 'pHome') {
@@ -520,16 +535,25 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   // Scale the layout only. Labels, metrics and particles keep the actual counts.
   let activeDays = 1;
   const visualWeight = (count) => Math.max(1, count / activeDays);
+  const edgeKey = (a, b, inferred) => JSON.stringify([a.id, b.id, inferred]);
+  const connected = (a, b) => edges.has(edgeKey(a, b, false)) || edges.has(edgeKey(a, b, true));
   function aggregate() {
     activeDays = new Set(selected.map((s) => s.day)).size || 1;
     nodes = new Map();
     edges = new Map();
     traces = [];
     const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    const mode = $('flowMode').value;
     for (const s of selected) {
       const track = [];
       let prev = null;
+      let previousStop = false;
+      if (s.routeMode !== mode) {
+        s.route = getRoute(s, mode);
+        s.routeMode = mode;
+      }
       for (const action of s.route) {
+        const stop = action.e.event === 'flowchart_map_stop';
         const fold = collapsed.has(action.kind);
         const id = fold ? 'group-' + action.kind : action.id;
         if ((prev && outbound(prev)) || action.split) prev = null;
@@ -540,21 +564,29 @@ function mount({ names, questions, books, rules, layout: embedded }) {
             name: fold ? groupNames[action.kind] : action.name,
             ids: new Set(),
             count: 0,
+            answers: 0,
+            stops: 0,
             notes: new Map(),
             fold,
           });
         const node = nodes.get(id);
         node.ids.add(s.id);
         if (action.kind === 'artist') bump(node.notes, platformName(action.e.platform));
-        if (action.e.event === 'flowchart_step') bump(node.notes, action.e.answer || 'No answer');
+        if (action.e.event === 'flowchart_step') {
+          node.answers++;
+          bump(node.notes, action.e.answer || 'No answer');
+        }
+        if (stop) node.stops++;
         if (action.kind === 'out') bump(node.notes, pretty(action.e.position));
+        const inferred = previousStop || stop;
+        previousStop = stop;
         if (fold && node === prev) continue;
         node.count++;
         let link = null;
         if (prev) {
-          const key = JSON.stringify([prev.id, id]);
+          const key = edgeKey(prev, node, inferred);
           if (!edges.has(key))
-            edges.set(key, { a: prev, b: node, ids: new Set(), count: 0, name: prev.name + ' → ' + node.name, key });
+            edges.set(key, { a: prev, b: node, ids: new Set(), count: 0, name: prev.name + ' → ' + node.name, inferred });
           link = edges.get(key);
           link.count++;
           link.ids.add(s.id);
@@ -586,7 +618,6 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     collapsed.clear();
     $('settings').hidden = true;
     $('filters').setAttribute('aria-expanded', 'false');
-    for (const s of data) s.route ??= getRoute(s);
     draw();
     // Open on the completed map. Only the outbound orbits keep moving.
     resumeOverview = selected.some((s) => s.clicks.length);
@@ -597,6 +628,11 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     $('filters').setAttribute('aria-expanded', !$('settings').hidden);
   };
   const controls = ['start', 'outcome', 'audience', 'device', 'platform', 'channel'];
+  $('flowMode').onchange = () => {
+    const overview = player && mapInteractive();
+    draw();
+    if (overview && selected.some((s) => s.clicks.length)) startAnimation(1, true);
+  };
   for (const id of controls) $(id).onchange = () => draw();
   function draw() {
     pausePhysics();
@@ -650,7 +686,10 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     );
     $('animate').disabled = !traces.length;
   }
-  $('reset').onclick = reset;
+  $('reset').onclick = () => {
+    $('flowMode').value = 'combined';
+    reset();
+  };
   const svg = $('map'),
     nodesArray = () => [...nodes.values()];
   let W = 1280,
@@ -1002,7 +1041,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     layer.innerHTML = shown
       .map(
         ({ a, b, section }) =>
-          `<path class="${section ? 'section-link' : 'quiz-link'}" d="M${a.x} ${a.y} L${b.x} ${b.y}" stroke="${section ? color(b) : '#d1baff'}" stroke-width="${n ? 1.9 : section ? 1.5 : 1.1}" vector-effect="non-scaling-stroke" stroke-dasharray="3 4" stroke-linecap="round"/>`
+          `<path class="${section ? 'section-link' : 'quiz-link'}" d="M${a.x} ${a.y} L${b.x} ${b.y}" stroke="${section ? color(b) : '#d1baff'}" stroke-width="${n ? 1.9 : section ? 1.5 : 1.1}" vector-effect="non-scaling-stroke" stroke-dasharray="0.5 4" stroke-linecap="round"/>`
       )
       .join('');
   }
@@ -1255,8 +1294,8 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       dx = b.x - a.x,
       dy = b.y - a.y,
       d = Math.hypot(dx, dy) || 1;
-    if (a === b) return `M${a.x} ${a.y}c-18 -24 18 -24 0 0`;
-    const reverse = edges.has(JSON.stringify([b.id, a.id]));
+    if (a === b) return `M${a.x} ${a.y}` + (e.inferred ? 'c-18 24 18 24 0 0' : 'c-18 -24 18 -24 0 0');
+    const reverse = connected(b, a);
     let bend = reverse ? Math.min(36, d * 0.16) : Math.min(29, d * 0.082);
     if (a.side && b.side) {
       bend = reverse ? Math.min(42, d * 0.205) : Math.min(37, d * 0.15);
@@ -1272,6 +1311,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       bend = reverse ? Math.min(64, d * 0.13) : Math.min(45, d * 0.115);
     }
     if (forceMode() && !reverse && (a.branch?.hub === b || b.branch?.hub === a)) bend = d * 0.025;
+    if (e.inferred && edges.has(edgeKey(a, b, false))) bend += 22;
     const mx = (a.x + b.x) / 2 - (dy / d) * bend,
       my = (a.y + b.y) / 2 + (dx / d) * bend;
     return `M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}`;
@@ -1282,15 +1322,14 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       c = palette[kind],
       fold = collapsed.has(kind);
     const subset = nodesArray().filter((n) => n.kind === kind);
-    const n = quiz
-      ? selected.reduce((a, s) => a + s.ev.filter((e) => e.event === 'flowchart_step').length, 0)
-      : subset.length;
+    const answers = subset.reduce((sum, node) => sum + node.answers, 0);
+    const stops = subset.reduce((sum, node) => sum + node.stops, 0);
     const txt = groupNames[kind],
       sub = quiz
-        ? fmt(n) + ' answers'
+        ? fmt(answers) + ' answers · ' + fmt(stops) + ' stops'
         : fold
           ? 'Grouped'
-          : fmt(n) + (kind === 'artist' ? ' artists' : kind === 'blog' ? ' posts' : ' titles');
+          : fmt(subset.length) + (kind === 'artist' ? ' artists' : kind === 'blog' ? ' posts' : ' titles');
     return `<g transform="translate(${x} ${y})">
  <rect width="${w}" height="${h}" rx="20" fill="${c}" pointer-events="none" fill-opacity=".027" stroke="${c}" stroke-opacity=".30" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>
  <g class="fold" data-fold="${kind}" role="button" aria-expanded="${!fold}" aria-label="${fold ? 'Expand' : 'Collapse'} ${txt}" tabindex="0">
@@ -1501,7 +1540,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
           Math.log2(visualWeight(e.count)) * 0.105
       );
       const d = curve(e);
-      edgesHTML += `<g data-item="${i}" role="button" aria-label="${esc(e.name)}, ${e.count} transitions" class="edge" fill="none" stroke="${c}"><path class="wire" stroke-opacity="${opacity}" stroke-width="${width}" d="${d}"/><path stroke="transparent" stroke-width="9" d="${d}"/></g>`;
+      edgesHTML += `<g data-item="${i}" role="button" aria-label="${esc(e.name)}, ${e.count} ${e.inferred ? 'inferred' : 'recorded'} transitions" class="edge${e.inferred ? ' inferred' : ''}" fill="none" stroke="${c}"><path class="wire" stroke-opacity="${opacity}" stroke-width="${width}" d="${d}"/><path stroke="transparent" stroke-width="9" d="${d}"/></g>`;
     }
 
     svg.innerHTML =
@@ -1771,32 +1810,33 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         o.b === it ||
         it.a === o ||
         it.b === o ||
-        (!it.a && !o.a && (edges.has(JSON.stringify([it.id, o.id])) || edges.has(JSON.stringify([o.id, it.id]))));
+        (!it.a && !o.a && (connected(it, o) || connected(o, it)));
       it.el.style.opacity = match ? '1' : '.13';
       it.el.classList.toggle('chosen', it === o);
       if (it.a) it.path.style.strokeOpacity = match && o ? '.96' : '';
     }
   }
   function countLabel(o) {
+    const sessions = fmt(o.ids.size) + ' session' + (o.ids.size === 1 ? '' : 's');
+    if (o.kind === 'quiz' && o.id !== 'map') {
+      const answers = fmt(o.answers) + (o.answers === 1 ? ' quiz answer' : ' quiz answers');
+      const stops = fmt(o.stops) + (o.stops === 1 ? ' inferred stop' : ' inferred stops');
+      return answers + ' · ' + stops + ' · ' + sessions;
+    }
+    if (o.a && (o.a.kind === 'quiz' || o.b.kind === 'quiz')) {
+      const recorded = edges.get(edgeKey(o.a, o.b, false))?.count ?? 0;
+      const inferred = edges.get(edgeKey(o.a, o.b, true))?.count ?? 0;
+      return fmt(recorded) + ' recorded · ' + fmt(inferred) + ' inferred\n' +
+        (o.inferred ? 'Dashed' : 'Solid') + ' arrow · ' + sessions;
+    }
     const unit = ['pHome', 'pArtists'].includes(o.id)
       ? 'page view'
       : o.a
         ? 'transition'
         : outbound(o)
           ? 'click'
-          : o.kind === 'quiz' && o.id !== 'map' && !o.fold
-            ? 'answer'
-            : 'visit';
-    return (
-      fmt(o.count) +
-      ' ' +
-      unit +
-      (o.count === 1 ? '' : 's') +
-      ' · ' +
-      fmt(o.ids.size) +
-      ' session' +
-      (o.ids.size === 1 ? '' : 's')
-    );
+          : 'visit';
+    return fmt(o.count) + ' ' + unit + (o.count === 1 ? '' : 's') + ' · ' + sessions;
   }
   function closeInfo() {
     focus = null;
@@ -1837,7 +1877,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
           content += `<button class="connection matched" data-link="${dest.index}"><span>${esc(dest.name)}<em>“${esc(r.answer)}” · ${fmt(r.hits)} answer${r.hits === 1 ? '' : 's'}</em></span>↗</button>`;
         }
         content +=
-          '<p class="explain">Dashed lines show quiz rules. Counts show answer selections. Traffic is listed separately.</p>';
+          '<p class="explain">Dotted lines show quiz rules. Counts show answer selections. Traffic is listed separately.</p>';
       }
       const notes = [...o.notes].filter(([k]) => !o.recs.some((r) => o === r.a && r.answer === k));
       if (notes.length)
@@ -1852,7 +1892,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         if (list.length)
           content +=
             `<small>${dir === 'a' ? 'Outgoing' : 'Incoming'} transitions</small>` +
-            list.map((e) => link(e, (dir === 'a' ? e.b : e.a).name, e.count)).join('');
+            list.map((e) => link(e, (dir === 'a' ? e.b : e.a).name + (e.inferred ? ' (inferred)' : ''), e.count)).join('');
       }
     }
     panel.innerHTML = content + '<button class=primary id=isolate>Filter to matching sessions</button>';
@@ -2502,8 +2542,9 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   };
   $('stop').onclick = stop;
 
-  $('clearEmpty').onclick = reset;
+  $('clearEmpty').onclick = $('reset').onclick;
   const refreshCTR = attachCTR(page, books);
+  const refreshFlowchartChoices = attachFlowchartChoices({ rules, questions, title, esc, fmt, pct });
   const target = tabs.find((t) => t.getAttribute('aria-controls') === location.hash.slice(1));
   let initial = true;
   const quality = $('qualityFilter');
@@ -2527,6 +2568,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       quality.value === 'all' ? sessions : sessions.filter((s) => suspicious(s) === (quality.value === 'flagged'));
     init(filtered);
     refreshCTR(data, period + ' · ' + quality.selectedOptions[0].text);
+    refreshFlowchartChoices(data);
     showDiscovery(data, { esc, fmt, pct, title, questions });
     $('noSessions').hidden = filtered.length !== 0;
     if (initial && target) tab(target.getAttribute('aria-controls'));
