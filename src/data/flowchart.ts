@@ -185,7 +185,7 @@ export const flowchart: FlowchartData = {
       id: 'd_baby_reincarnation',
       prompt: "What's your head start?",
       description:
-        'The reader wants a protagonist who gets a head start after reincarnating as a baby. Do they want demonic power, a humble island upbringing, early mana training in a clan of knights, or experience as a feared necromancer?',
+        'The reader wants a protagonist who gets a head start after reincarnating as a baby. Do they want demonic power, a humble island upbringing, or early mana training in a clan of knights?',
     },
     {
       id: 'd_deliver_pain_via_weapons_or_ma',
@@ -443,7 +443,7 @@ export const flowchart: FlowchartData = {
       id: 'd_interesting_tell_me_more',
       prompt: 'Interesting, tell me more.',
       description:
-        'The reader wants complex morality in their traditional fantasy. Do they want an evil path toward a greater good, assassins, or monster-haunted armour turned good?',
+        'The reader wants complex morality in their traditional fantasy. Do they want an evil path toward a greater good, assassins, a monster haunted armour turned good, or a lich who sees necromancy as freedom?',
     },
     {
       id: 'd_pick_your_gimmick',
@@ -2546,6 +2546,13 @@ export const flowchart: FlowchartData = {
       color: 'teal',
     },
     {
+      id: 'e_d_interesting_tell_me_more_b_lich_king_baby',
+      source: 'd_interesting_tell_me_more',
+      target: 'b_lich_king_baby',
+      label: 'Necromancy is freedom.',
+      color: 'lime',
+    },
+    {
       id: 'e_d_futuristic_sci_fi_b_bobiverse',
       source: 'd_futuristic_sci_fi',
       target: 'b_bobiverse',
@@ -2692,13 +2699,6 @@ export const flowchart: FlowchartData = {
       target: 'b_paragon_of_mana',
       label: 'Spend your baby years sensing mana',
       color: 'indigo',
-    },
-    {
-      id: 'e_d_baby_reincarnation_b_lich_king_baby',
-      source: 'd_baby_reincarnation',
-      target: 'b_lich_king_baby',
-      label: "Exploit your past as the world's most feared necromancer",
-      color: 'emerald',
     },
     {
       id: 'e_d_be_specific_b_chaotic_craftsman',
