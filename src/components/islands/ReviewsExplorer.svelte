@@ -339,7 +339,12 @@
   });
 
   async function copySummaries(format: (post: Post) => string) {
-    const text = visiblePosts.map(format).join('');
+    const text = groupedPosts
+      .map(({ tier, posts }) => {
+        const entries = posts.map(format).join('');
+        return tier ? `**${tier}**\n\n${entries}` : entries;
+      })
+      .join('\n');
     if (navigator.clipboard) {
       await navigator.clipboard.writeText(text);
       return;
