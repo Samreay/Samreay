@@ -8,6 +8,11 @@ After changing it, publish a new build. The ID is visible in published HTML.
 Leave the variable unset on forks to omit analytics. The browser also checks the
 origin against `site` in `astro.config.mjs` before loading the tag.
 
+On a browser you use to manage the site, open `/reviews/?sam=1` to enable the
+saved reviews helper and opt that browser out of analytics across the site. The
+site skips the Google tag on the first `?sam=1` visit and on subsequent pages
+when `reviews-copy-buttons=1` or `sam=1` is stored in local storage for the site.
+
 For a local check, run `GA_MEASUREMENT_ID=G-TEST000000 npm run build` and
 `npm run preview`, then `node scripts/verify-review-links.mjs` in another terminal.
 The test serves local files under the production origin and intercepts third-party requests.

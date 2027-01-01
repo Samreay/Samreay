@@ -6,9 +6,10 @@ const baseURL = process.env.PREVIEW_URL ?? 'http://localhost:4321';
 const site = 'https://cosmiccoding.com.au';
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ baseURL: site });
+  const context = await browser.newContext({ baseURL: site });
+  const page = await context.newPage();
   // Serve the preview under both origins and stub every third-party request.
-  await page.context().route('**/*', async (route) => {
+  await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === new URL(baseURL).origin) return route.continue();
     if (url.origin !== site || !['document', 'stylesheet', 'script'].includes(route.request().resourceType())) {
@@ -27,6 +28,49 @@ try {
         window.dataLayer.filter(([command, event]) => command === 'event' && event === name).map((args) => args[2]),
       name
     );
+
+  const owner = await context.newPage();
+  const tagRequests = [];
+  owner.on('request', (request) => {
+    const { hostname } = new URL(request.url());
+    if (/(^|\.)(googletagmanager\.com|google-analytics\.com)$/.test(hostname)) tagRequests.push(hostname);
+  });
+  await owner.clock.install();
+  const assertOwnerOptOut = async () => {
+    assert.equal(await owner.evaluate(() => window.dataLayer), undefined);
+    assert.equal(await owner.evaluate(() => window.trackReviewEvent), undefined);
+  };
+  await owner.goto('/reviews/?sam=1');
+  await owner.waitForFunction(() => localStorage.getItem('reviews-copy-buttons') === '1');
+  await assertOwnerOptOut();
+
+  await owner.goto('/reviews/flowchart/?path=d_haaaave_you_read_cradle');
+  await owner.getByRole('button', { name: 'No', exact: true }).click();
+  await owner.locator('.quiz-result__title').waitFor();
+  await assertOwnerOptOut();
+
+  await owner.evaluate(() => {
+    localStorage.removeItem('reviews-copy-buttons');
+    localStorage.setItem('sam', '1');
+  });
+  await owner.goto('/reviews/book_of_the_dead/');
+  await owner.evaluate(() => document.addEventListener('click', (event) => event.preventDefault()));
+  await owner.locator('[data-link-position="summary"]').getByText('Amazon').click();
+  await owner.clock.fastForward(6000);
+  await assertOwnerOptOut();
+  assert.deepEqual(tagRequests, [], 'owner pages must never load the Google tag');
+
+  // A tab opened before the owner flag was set must stop queuing analytics too.
+  await owner.evaluate(() => localStorage.removeItem('sam'));
+  await page.goto('/');
+  assert.equal((await events('page_view')).length, 1);
+  const disableKey = await page.evaluate(() => `ga-disable-${window.dataLayer.find(([command]) => command === 'config')[1]}`);
+  await owner.evaluate(() => localStorage.setItem('sam', '1'));
+  await page.waitForFunction((key) => window[key] === true, disableKey);
+  await page.evaluate(() => window.trackReviewEvent('quiz_start', { question: 'd_start', step_number: 1 }));
+  assert.deepEqual(await events('quiz_start'), []);
+  await owner.evaluate(() => localStorage.removeItem('sam'));
+  await owner.close();
 
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -431,7 +475,7 @@ try {
   await stayOnPage();
   await page.locator('[data-discovery-source="home"] a').first().press('Enter');
   assert.equal((await events('review_discovery'))[0].discovery_source, 'home');
-  await page.context().unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   console.log('Review links and queued GA4 events passed on mobile and desktop.');
 } finally {
   await browser.close();

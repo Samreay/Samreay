@@ -9,8 +9,28 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
       // Keep previews and copies of the published HTML out of the production stream.
       if (window.location.origin !== SITE_ORIGIN) return;
 
+      const ownerFromUrl = new URLSearchParams(window.location.search).get('sam') === '1';
+      const disableKey = `ga-disable-${TRACKING_ID}`;
+      const disableForOwner = () => {
+        if (window[disableKey]) return true;
+        let owner = ownerFromUrl;
+        try {
+          owner ||= window.localStorage.getItem('sam') === '1' ||
+            window.localStorage.getItem('reviews-copy-buttons') === '1';
+        } catch {
+          // The URL can still opt out when browser storage is unavailable.
+        }
+        if (owner) window[disableKey] = true;
+        return owner;
+      };
+      if (disableForOwner()) return;
+      window.addEventListener('storage', disableForOwner);
+      window.addEventListener('pageshow', disableForOwner);
+
       window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
+      function gtag() {
+        if (!disableForOwner()) window.dataLayer.push(arguments);
+      }
       const review = document.querySelector('[data-review-id]');
       const body = review?.querySelector('[data-review-body]');
       const canMeasure = body && typeof IntersectionObserver === 'function';
@@ -40,7 +60,7 @@ const enabled = import.meta.env.PROD && TRACKING_ID && SITE_ORIGIN;
       const listeners = new AbortController();
 
       const loadAnalytics = () => {
-        if (loaded) return;
+        if (loaded || disableForOwner()) return;
         loaded = true;
         clearTimeout(deadline);
         listeners.abort();
