@@ -304,18 +304,13 @@
   }
 
   // Markdown formats shared by the copy buttons and keyboard shortcuts.
-  function shortSummary(post: Post): string {
+  function fullSummary(post: Post): string {
     let sb = `* **${post.name}**: ([review](${post.abslink}), `;
     for (const link of post.links) sb += `[${link.name}](${link.link}), `;
     return sb.slice(0, -2) + `): ${post.description}\n`;
   }
-  function longSummary(post: Post): string {
-    let sb = `### **${post.name}** ｜  by *${post.author}*\n\n**Links:** [review](${post.abslink}), `;
-    for (const link of post.links) sb += `[${link.name}](${link.link}), `;
-    sb = sb.slice(0, -2) + '\n\n';
-    sb += `**Summary:** ${post.description}\n\n`;
-    sb += `**Hook:** ${post.sentence}\n\n*********\n`;
-    return sb;
+  function shortSummary(post: Post): string {
+    return `* [**${post.name}**](${post.abslink}): ${post.description}\n`;
   }
   function superShortSummary(post: Post): string {
     let sb = `* **${post.name}**: [review](${post.abslink}), `;
@@ -330,7 +325,7 @@
     { key: 'X', label: 'Titles', format: superDuperShortSummary },
     { key: 'x', label: 'Links', format: superShortSummary },
     { key: 'c', label: 'Summary', format: shortSummary },
-    { key: 'C', label: 'Full', format: longSummary },
+    { key: 'C', label: 'Full', format: fullSummary },
   ];
 
   const copyFeedbackDuration = 750;
