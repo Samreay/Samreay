@@ -70,6 +70,7 @@
     searchTerm: string;
     readingList: SvelteSet<string>;
     showReadingList: boolean;
+    copyButtonsFromUrl: boolean;
     showCopyButtons: boolean;
   } {
     const out = {
@@ -79,11 +80,26 @@
       searchTerm: '',
       readingList: new SvelteSet<string>(),
       showReadingList: false,
+      copyButtonsFromUrl: false,
       showCopyButtons: false,
     };
     if (typeof window === 'undefined') return out;
     const params = new URLSearchParams(window.location.search);
-    out.showCopyButtons = params.get('sam') === '1';
+    const copyButtonsParam = params.get('sam');
+    const copyButtonsStorageKey = 'reviews-copy-buttons';
+    out.copyButtonsFromUrl = copyButtonsParam === '1';
+    out.showCopyButtons = out.copyButtonsFromUrl;
+    try {
+      if (copyButtonsParam === '1') {
+        window.localStorage.setItem(copyButtonsStorageKey, '1');
+      } else if (copyButtonsParam === '0') {
+        window.localStorage.removeItem(copyButtonsStorageKey);
+      } else if (copyButtonsParam === null) {
+        out.showCopyButtons = window.localStorage.getItem(copyButtonsStorageKey) === '1';
+      }
+    } catch {
+      // The URL still controls the buttons when storage is unavailable.
+    }
     if (params.has('o')) out.byRank = params.get('o') === '1';
     if (params.has('l')) out.layout = params.get('l') as Layout;
     if (params.has('include')) {
@@ -100,10 +116,10 @@
       const slugs = params.get('reading-list')!.split('~').filter(Boolean);
       out.readingList = new SvelteSet(slugs);
       if (slugs.length > 0) out.showReadingList = true;
-    } else if (typeof localStorage !== 'undefined') {
+    } else {
       // Fall back to localStorage if no URL param
       try {
-        const stored = localStorage.getItem('reading-list');
+        const stored = window.localStorage.getItem('reading-list');
         if (stored) {
           out.readingList = new SvelteSet(JSON.parse(stored) as string[]);
         }
@@ -126,7 +142,7 @@
   $effect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams();
-    if (initial.showCopyButtons) params.set('sam', '1');
+    if (initial.copyButtonsFromUrl) params.set('sam', '1');
     if (!byRank) params.set('o', '0');
     if (layout !== defaultLayout) params.set('l', layout);
     const include: string[] = [];
@@ -144,12 +160,10 @@
     history.pushState({ path: newUrl }, '', newUrl);
 
     // Also persist reading list to localStorage
-    if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem('reading-list', JSON.stringify(rlSlugs));
-      } catch {
-        // ignore storage errors
-      }
+    try {
+      window.localStorage.setItem('reading-list', JSON.stringify(rlSlugs));
+    } catch {
+      // ignore storage errors
     }
   });
 
