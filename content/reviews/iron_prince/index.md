@@ -1,6 +1,6 @@
 ---
 title: A Review of Bryce O'Connor's Iron Prince. Scifi progression on actual digital steroids."
-description: "Scifi/progression/LitRPG crossover in an academic settings. Who needs magic when you have funky alien tech that gives you  the best of fantasy and LitRPG in one swoop."
+description: "Scifi/progression/LitRPG crossover in an academic setting. Who needs magic when you have funky alien tech that gives you the best of fantasy and LitRPG in one swoop."
 date: 2021-07-20
 categories: [reviews]
 review: S
