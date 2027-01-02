@@ -477,12 +477,19 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         visit('artist/' + (e.artist_id || e.artist_name), 'artist', e.artist_name || pretty(e.artist_id), e);
       }
       if (e.event === 'review_outbound_click') {
+        const platform = pretty(e.platform);
+        if (platform === 'Patreon') {
+          last = null;
+          previous = '';
+          gap = true;
+          continue;
+        }
         const key = e.book ? '/reviews/' + e.book : page(e).key;
         if (last?.id !== 'b' + key) {
           visit('b' + key, 'book', title(e.book || key.split('/')[2]), { event: 'context' }, true);
           previous = key;
         }
-        visit('o' + pretty(e.platform), 'out', pretty(e.platform), e);
+        visit('o' + platform, 'out', platform, e);
       }
     }
     return a;
@@ -543,6 +550,15 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   const visualWeight = (count) => Math.max(1, count / activeDays);
   const edgeKey = (a, b, inferred) => JSON.stringify([a.id, b.id, inferred]);
   const connected = (a, b) => edges.has(edgeKey(a, b, false)) || edges.has(edgeKey(a, b, true));
+  function showWire({ a, b, inferred, ids }, minimum) {
+    if (b.kind === 'out') return false;
+    if (a.kind !== 'quiz' && a.kind !== 'book' && b.kind !== 'quiz' && b.kind !== 'book') return true;
+    if (a === b) return false;
+    if (ids.size >= minimum) return true;
+    // Recorded and inferred arrows share the threshold for this route.
+    const other = edges.get(edgeKey(a, b, !inferred));
+    return !!other && ids.size + other.ids.size >= minimum && new Set([...ids, ...other.ids]).size >= minimum;
+  }
   function aggregate() {
     activeDays = new Set(selected.map((s) => s.day)).size || 1;
     nodes = new Map();
@@ -705,15 +721,18 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     zoom = 1,
     ox = 0,
     oy = 0,
-    items = [];
+    items = [],
+    wires = [],
+    geometryVersion = 0;
   const mapText = (x, y, str, c, size = 13, weight = 530, anchor = 'start', extra = '') =>
     `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${c}" text-anchor="${anchor}" ${extra}>${esc(str)}</text>`;
 
   const forceMode = () => $('layout').value === 'force';
   let pairs = [],
+    overviewPairs = [],
     branches = [],
     sectionLinks = [];
-  function relations() {
+  function relations(minimum) {
     pairs = [];
     branches = [];
     sectionLinks = [];
@@ -746,6 +765,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         a.family.push(b);
       }
     }
+    overviewPairs = pairs.filter(({ hits }) => hits >= minimum);
   }
   const layoutKey = 'cosmic.traffic.layout.v1';
   let saved = structuredClone(embedded),
@@ -765,8 +785,10 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     site: 0.095,
     quiz: 0.365,
     book: 0.65,
-    out: 0.919,
   };
+  const outletLaneStart = 0.8;
+  const platformsByTraffic = (all) =>
+    all.filter((n) => n.kind === 'out').sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   function coordinates() {
     const result = savedMap();
     for (const n of nodes.values()) result[n.id] = [+(n.x / W).toFixed(6), +(n.y / H).toFixed(6)];
@@ -812,6 +834,8 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     const divide = W * 0.495;
     const clearance = Math.min(W * 0.041, 72);
     const separated = all.some((n) => n.kind === 'quiz') && all.some((n) => n.kind === 'book');
+    const outlets = platformsByTraffic(all);
+    const outletGap = Math.min(portrait ? 65 : 105, (H * 0.86) / outlets.length);
     const springs = [];
     function add(a, b, len, k, paired = false) {
       if (a && b && a !== b) springs.push({ a, b, len, k, paired });
@@ -819,9 +843,9 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     for (const { a, b, hits } of pairs) add(a, b, gap * 0.52, 0.48 + 0.02 * Math.min(hits, 5), true);
     for (const { a, b, hits } of branches) add(a, b, gap * 1.12, 0.047 + 0.009 * Math.min(hits, 5));
     add(nodes.get('map'), nodes.get('qd_start'), gap * 1.3, 0.06);
-    for (const { a, b, count } of edges.values()) {
+    for (const { a, b, count } of wires) {
       const hub = a.id === 'map' || b.id === 'map' || a.name === 'Reviews' || b.name === 'Reviews';
-      const k = b.kind === 'out' ? 0.008 : a.side || b.side ? 0.003 : 0.006;
+      const k = a.side || b.side ? 0.003 : 0.006;
       add(a, b, gap * (hub ? 3.6 : 1.5), k * (hub ? 0.28 : 1) * Math.min(3, Math.sqrt(visualWeight(count))));
     }
     for (const n of all) n.vx = n.vy = 0;
@@ -840,10 +864,14 @@ function mount({ names, questions, books, rules, layout: embedded }) {
           n.fy = (n.ay - n.y) * 0.17;
           continue;
         }
-        const k = n.side ? 0.1 : 0.002;
-        n.fx = ((n.side ? n.ax : W * 0.5) - n.x) * k + (W * lane[n.kind] - n.x) * pull * (n.side ? 0.11 : 0.073);
-        n.fy = ((n.side ? n.ay : H * 0.5) - n.y) * (n.side ? 0.127 : 0.006);
-        if (split && !n.side) {
+        if (n.kind === 'out') {
+          n.fx = (n.ax - n.x) * 0.24;
+          n.fy = (n.ay - n.y) * 0.14;
+          continue;
+        }
+        n.fx = (W * 0.5 - n.x) * 0.002 + (W * lane[n.kind] - n.x) * pull * 0.073;
+        n.fy = (H * 0.5 - n.y) * 0.006;
+        if (split) {
           const side = n.kind === 'quiz' ? -1 : 1;
           const distance = side * (n.x - divide) - n.r;
           n.fx += side * split * Math.max(0, clearance - distance) * 0.34;
@@ -880,6 +908,15 @@ function mount({ names, questions, books, rules, layout: embedded }) {
           b.fy -= dy * f;
         }
       }
+      for (const [i, a] of outlets.entries()) {
+        for (let j = 0; j < i; j++) {
+          const b = outlets[j];
+          const dy = a.y - b.y;
+          const force = Math.max(0, outletGap - Math.abs(dy)) * 0.48 * Math.sign(dy || a.ay - b.ay);
+          a.fy += force;
+          b.fy -= force;
+        }
+      }
       for (const n of all) {
         if (n === held) {
           n.vx = n.vy = 0;
@@ -889,7 +926,8 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         n.vx = (n.vx + n.fx * heat) * 0.63;
         n.vy = (n.vy + n.fy * heat) * 0.63;
         const m = n.side ? (portrait ? 19 : 42) : n.r + 17;
-        n.x = Math.min(W - m, Math.max(m, n.x + Math.max(-limit, Math.min(limit, n.vx))));
+        const left = n.kind === 'out' ? W * outletLaneStart : m;
+        n.x = Math.min(W - m, Math.max(left, n.x + Math.max(-limit, Math.min(limit, n.vx))));
         n.y = Math.min(H - m, Math.max(m, n.y + Math.max(-limit, Math.min(limit, n.vy))));
       }
     };
@@ -898,9 +936,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     const pos = savedMap();
     let missing = false;
     branchTargets(all);
-    const outlets = all
-      .filter((n) => n.kind === 'out')
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    const outlets = platformsByTraffic(all);
     for (const [i, n] of all.entries()) {
       if (!n.side)
         n.r =
@@ -918,12 +954,12 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         n.ay = H * y;
       } else if (n.kind === 'out') {
         const t = (outlets.indexOf(n) + 0.5) / outlets.length;
-        n.ax = W * (0.894 + 0.05 * Math.sin(t * Math.PI));
-        n.ay = H * (0.032 + t * 0.936);
+        n.ax = W * (0.856 + 0.03 * Math.sin(t * Math.PI));
+        n.ay = H * (0.07 + t * 0.86);
       }
       if (Object.hasOwn(pos, n.id)) {
         const [x, y] = pos[n.id];
-        n.x = x * W;
+        n.x = (n.kind === 'out' ? Math.max(outletLaneStart, x) : x) * W;
         n.y = y * H;
       } else {
         missing = true;
@@ -938,18 +974,15 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     coordinates();
   }
   function refreshGeometry(settled) {
+    geometryVersion++;
     for (const n of nodes.values()) n.el.setAttribute('transform', `translate(${n.x} ${n.y}) scale(${1 / zoom})`);
-    for (const e of edges.values()) {
+    for (const e of wires) {
       const d = curve(e);
       e.path.setAttribute('d', d);
       e.path.nextElementSibling.setAttribute('d', d);
     }
     if (settled) {
-      for (const e of edges.values()) {
-        e.length = e.path.getTotalLength();
-        e.arrow.el.remove();
-        arrow(e);
-      }
+      measureWires();
       coordinates();
       resizeMarkers();
     }
@@ -1040,7 +1073,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     if (!layer) return;
     const shown = relatedLinks(n).slice();
     if (!n && mapInteractive()) {
-      if (forceMode() && $('links').checked) shown.push(...pairs);
+      if (forceMode() && $('links').checked) shown.push(...overviewPairs);
       if ($('sectionLinks').checked) shown.push(...sectionLinks);
     }
     layer.style.opacity = n ? '1' : '.32';
@@ -1111,9 +1144,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
           Tutorials: [0.161, 0.11],
           'Book magnets': [0.035, 0.479],
         };
-    const outlets = all
-      .filter((n) => n.kind === 'out')
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    const outlets = platformsByTraffic(all);
     const more = all.filter((n) => n.kind === 'site' && !Object.hasOwn(pages, n.name));
     for (const n of all) {
       n.side = n.kind === 'site' || n.kind === 'out';
@@ -1214,7 +1245,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       const spacing = Math.max(8, Math.min(95, Math.sqrt((width * height) / size) * 0.9));
       const local = [],
         external = [];
-      for (const e of edges.values()) {
+      for (const e of wires) {
         if (e.a.kind === kind && e.b.kind === kind) local.push(e);
         else if (e.a.kind === kind && e.b.side) external.push([e.a, e.b, e.count]);
         else if (e.b.kind === kind && e.a.side) external.push([e.b, e.a, e.count]);
@@ -1263,7 +1294,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         }
         for (const [n, d, count] of external)
           if (!n.fixed) {
-            const f = (d.kind === 'out' ? 0.049 : 0.004) * heat * Math.sqrt(visualWeight(count));
+            const f = 0.004 * heat * Math.sqrt(visualWeight(count));
             n.x += (Math.max(left, Math.min(right, d.x)) - n.x) * f;
             n.y += (Math.max(top, Math.min(bottom, d.y)) - n.y) * f;
           }
@@ -1516,17 +1547,23 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   }
 
   function renderMap() {
-    relations();
+    const minimum = Math.ceil(selected.length / 500);
+    wires = [...edges.values()].filter((e) => showWire(e, minimum));
+    geometryVersion++;
+    relations(minimum);
     $('sectionLinks').disabled = !sectionLinks.length;
-    $('links').disabled = !forceMode() || !pairs.length;
+    $('links').disabled = !forceMode() || !overviewPairs.length;
     $('ruleToggle').hidden = !forceMode();
     arrange();
     items = [...edges.values(), ...nodes.values()];
     items.forEach((n, i) => (n.index = i));
+    for (const n of nodes.values()) n.wires = [];
     $('empty').hidden = !!nodes.size;
     const defs = `<defs>${[...Object.keys(groupNames), 'site', 'out'].map((k) => `<radialGradient id="glow-${k}"><stop stop-color="${palette[k]}" stop-opacity=".39"/><stop offset="1" stop-color="${palette[k]}" stop-opacity="0"/></radialGradient>`).join('')}<filter id="bloom" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="3"/></filter></defs>`;
     let edgesHTML = '';
-    for (const [i, e] of [...edges.values()].entries()) {
+    for (const e of wires) {
+      e.a.wires.push(e);
+      if (e.b !== e.a) e.b.wires.push(e);
       const out = outbound(e.b),
         c = out ? color(e.b) : e.a.kind === 'quiz' && e.b.kind === 'book' ? palette.quiz : color(e.a);
       const width = Math.min(5, 0.42 + Math.sqrt(visualWeight(e.count)) * 0.57);
@@ -1546,7 +1583,8 @@ function mount({ names, questions, books, rules, layout: embedded }) {
           Math.log2(visualWeight(e.count)) * 0.105
       );
       const d = curve(e);
-      edgesHTML += `<g data-item="${i}" role="button" aria-label="${esc(e.name)}, ${e.count} ${e.inferred ? 'inferred' : 'recorded'} transitions" class="edge${e.inferred ? ' inferred' : ''}" fill="none" stroke="${c}"><path class="wire" stroke-opacity="${opacity}" stroke-width="${width}" d="${d}"/><path stroke="transparent" stroke-width="9" d="${d}"/></g>`;
+      const arrowOpacity = e.a.side && e.b.side ? 0.93 : 0.46;
+      edgesHTML += `<g data-item="${e.index}" role="button" aria-label="${esc(e.name)}, ${e.count} ${e.inferred ? 'inferred' : 'recorded'} transitions" class="edge${e.inferred ? ' inferred' : ''}" fill="none" stroke="${c}"><path class="wire" stroke-opacity="${opacity}" stroke-width="${width}" d="${d}"/><path stroke="transparent" stroke-width="9" d="${d}"/><path d="M-3 -2.7L1 0L-3 2.7" stroke-opacity="${arrowOpacity}" stroke-width="1.25"/></g>`;
     }
 
     svg.innerHTML =
@@ -1556,13 +1594,11 @@ function mount({ names, questions, books, rules, layout: embedded }) {
       const item = items[el.dataset.item];
       item.el = el;
       if (item.a) {
-        const p = el.firstElementChild,
-          L = p.getTotalLength();
-        item.path = p;
-        item.length = L;
-        arrow(item);
+        item.path = el.firstElementChild;
+        item.arrow = { el: el.lastElementChild };
       }
     }
+    measureWires();
     for (const fold of svg.querySelectorAll('[data-fold]'))
       fold.onclick = () => {
         const overview = player && mapInteractive();
@@ -1605,7 +1641,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   }
   function resizeMarkers() {
     for (const n of nodes.values()) n.el.setAttribute('transform', `translate(${n.x} ${n.y}) scale(${1 / zoom})`);
-    for (const e of edges.values()) {
+    for (const e of wires) {
       const p = e.arrow;
       p.el.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${p.angle}) scale(${1 / zoom})`);
       p.el.setAttribute('visibility', e.length * zoom > e.a.r + e.b.r + 6 ? 'visible' : 'hidden');
@@ -1640,7 +1676,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   function edgeBadges() {
     const busy = [];
     let buf = '';
-    for (const e of [...edges.values()].sort((a, b) => b.count - a.count)) {
+    for (const e of wires.slice().sort((a, b) => b.count - a.count)) {
       if (!(e.a.fold || e.b.fold || visualWeight(e.count) >= 8) || e.length * zoom < 94) continue;
       const p = e.path.getPointAtLength(e.length * 0.45);
       if (nodesArray().some((n) => Math.hypot(p.x - n.x, p.y - n.y) * zoom < n.r + 20)) continue;
@@ -1652,16 +1688,17 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     }
     $('badges').innerHTML = buf;
   }
-  function arrow(e) {
-    const f = e.a === e.b ? 0.62 : e.a.name === 'Reviews' && e.b.name === 'Artists' ? 0.46 : 0.66;
-    const at = e.path.getPointAtLength(e.length * f),
-      before = e.path.getPointAtLength(Math.max(0, e.length * f - 1));
-    const angle = (Math.atan2(at.y - before.y, at.x - before.x) * 180) / Math.PI;
-    e.el.insertAdjacentHTML(
-      'beforeend',
-      `<path d="M-3 -2.7L1 0L-3 2.7" stroke-opacity="${e.b.kind === 'out' || (e.a.side && e.b.side) ? 0.93 : 0.46}" stroke-width="1.25"/>`
-    );
-    e.arrow = { x: at.x, y: at.y, angle, el: e.el.lastElementChild };
+  function measureWires() {
+    // Read all geometry before resizeMarkers writes the arrow transforms.
+    for (const e of wires) {
+      e.length = e.path.getTotalLength();
+      const f = e.a === e.b ? 0.62 : e.a.name === 'Reviews' && e.b.name === 'Artists' ? 0.46 : 0.66;
+      const at = e.path.getPointAtLength(e.length * f),
+        before = e.path.getPointAtLength(Math.max(0, e.length * f - 1));
+      e.arrow.x = at.x;
+      e.arrow.y = at.y;
+      e.arrow.angle = (Math.atan2(at.y - before.y, at.x - before.x) * 180) / Math.PI;
+    }
   }
   function resizeBoard() {
     if (!svg.clientWidth || !svg.clientHeight || !nodes) return;
@@ -1671,6 +1708,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     const rx = ox / W + 0.5 / zoom,
       ry = oy / H + 0.5 / zoom;
     arrange(Math.abs(b.width - W) < 2 && Math.abs(b.height - H) < 120);
+    geometryVersion++;
     ox = (rx - 0.5 / zoom) * W;
     oy = (ry - 0.5 / zoom) * H;
     for (const head of svg.querySelectorAll('[data-fold]')) {
@@ -1685,18 +1723,16 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         next = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       next.innerHTML = nodeMarkup(n);
       n.el = next.firstElementChild;
-      n.el.style.opacity = old.style.opacity;
-      n.el.classList.toggle('chosen', focus === n);
+      n.el.classList.toggle('is-highlighted', emphasized.has(n));
+      n.el.classList.toggle('chosen', highlighted === n);
       old.replaceWith(n.el);
     }
-    for (const e of edges.values()) {
+    for (const e of wires) {
       const d = curve(e);
       e.path.setAttribute('d', d);
       e.path.nextElementSibling.setAttribute('d', d);
-      e.length = e.path.getTotalLength();
-      e.arrow.el.remove();
-      arrow(e);
     }
+    measureWires();
     showRelations(focus);
     if (player) fitClouds(player);
     resizeMarkers();
@@ -1717,7 +1753,10 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   };
   let drag = null,
     moved = false,
-    highlighted = null;
+    highlighted = null,
+    emphasized = new Set();
+  const tip = $('tip');
+  let tipItem, tipWidth, tipHeight;
   let frameRequest = 0,
     delta = 1,
     pivot;
@@ -1773,11 +1812,16 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     if (motion) return;
     const o = itemAt(e);
     if (o && e.pointerType !== 'touch') {
-      const t = $('tip');
-      t.textContent = o.name + '\n' + countLabel(o);
-      t.hidden = false;
-      t.style.left = Math.min(innerWidth - t.offsetWidth - 8, e.clientX + 14) + 'px';
-      t.style.top = Math.min(innerHeight - t.offsetHeight - 8, e.clientY + 14) + 'px';
+      if (o !== tipItem || tip.hidden) {
+        tipItem = o;
+        tip.textContent = o.name + '\n' + countLabel(o);
+        tip.hidden = false;
+        tipWidth = tip.offsetWidth;
+        tipHeight = tip.offsetHeight;
+      }
+      const x = Math.min(innerWidth - tipWidth - 8, e.clientX + 14);
+      const y = Math.min(innerHeight - tipHeight - 8, e.clientY + 14);
+      tip.style.transform = `translate(${x}px, ${y}px)`;
       if (!focus && mapInteractive()) highlight(o);
     } else hideTip();
   };
@@ -1797,30 +1841,31 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     return items[e.target.closest('[data-item]')?.dataset.item];
   }
   function hideTip() {
-    $('tip').hidden = true;
+    tip.hidden = true;
+    tipItem = null;
     if (!focus && mapInteractive() && highlighted) highlight(null);
+  }
+  function emphasize(next) {
+    for (const it of emphasized) if (!next.has(it)) it.el?.classList.remove('is-highlighted');
+    for (const it of next) if (!emphasized.has(it)) it.el?.classList.add('is-highlighted');
+    svg.classList.toggle('has-highlight', next.size > 0);
+    emphasized = next;
   }
   function highlight(o) {
     if (o === highlighted && o) return;
+    highlighted?.el?.classList.remove('chosen');
     highlighted = o;
     showRelations(o);
-    const near = new Set(relatedLinks(o).flatMap(({ a, b }) => [a, b]));
     $('labels').style.opacity = o?.a ? '.87' : o ? '.82' : '1';
     $('badges').style.opacity = o ? '.25' : '1';
-    for (const it of items) {
-      const match =
-        !o ||
-        near.has(it) ||
-        it === o ||
-        o.a === it ||
-        o.b === it ||
-        it.a === o ||
-        it.b === o ||
-        (!it.a && !o.a && (connected(it, o) || connected(o, it)));
-      it.el.style.opacity = match ? '1' : '.13';
-      it.el.classList.toggle('chosen', it === o);
-      if (it.a) it.path.style.strokeOpacity = match && o ? '.96' : '';
+    const near = new Set();
+    if (o) {
+      near.add(o);
+      o.el?.classList.add('chosen');
+      for (const { a, b } of relatedLinks(o)) near.add(a).add(b);
+      for (const e of o.a ? [o] : o.wires) near.add(e).add(e.a).add(e.b);
     }
+    emphasize(near);
   }
   function countLabel(o) {
     const sessions = fmt(o.ids.size) + ' session' + (o.ids.size === 1 ? '' : 's');
@@ -1847,9 +1892,9 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   function closeInfo() {
     focus = null;
     $('info').hidden = true;
-    $('tip').hidden = true;
+    tip.hidden = true;
+    tipItem = null;
     $('find').value = '';
-    for (const it of items) it.el.style.opacity = '1';
     if (items.length) {
       highlight(null);
       if (player?.single) highlightSession(player);
@@ -1867,10 +1912,10 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     focus = o;
     highlight(o);
     layoutLabels();
-    $('tip').hidden = true;
+    tip.hidden = true;
     const panel = $('info');
     const link = (obj, name, count) =>
-      `<button class=connection data-link="${items.indexOf(obj)}"><span>${esc(name)}</span><b>${fmt(count)}</b></button>`;
+      `<button class=connection data-link="${obj.index}"><span>${esc(name)}</span><b>${fmt(count)}</b></button>`;
     let content = `<div class=row><h2>${esc(o.name)}</h2><button id=dismiss aria-label="Close details">×</button></div><p>${countLabel(o)}</p>`;
     if (o.a)
       content += `<small>Source and destination</small>${link(o.a, o.a.name, o.a.count)}${link(o.b, o.b.name, o.b.count)}`;
@@ -1969,10 +2014,16 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     });
   }
   // A shared lookup per edge avoids measuring the same SVG curve for every firefly.
+  const replayPath = document.createElementNS(svg.namespaceURI, 'path');
   function alongEdge(link, t) {
-    if (!link.samples || link.sampleArrow !== link.arrow) {
-      link.samples = Array.from({ length: 25 }, (_, i) => link.path.getPointAtLength((link.length * i) / 24));
-      link.sampleArrow = link.arrow;
+    if (link.sampleVersion !== geometryVersion) {
+      const path = link.path || replayPath;
+      if (!link.path) {
+        path.setAttribute('d', curve(link));
+        link.length = path.getTotalLength();
+      }
+      link.samples = Array.from({ length: 25 }, (_, i) => path.getPointAtLength((link.length * i) / 24));
+      link.sampleVersion = geometryVersion;
     }
     const slot = Math.min(23, Math.floor(t * 24)),
       a = link.samples[slot],
@@ -2288,11 +2339,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
   function highlightSession(p) {
     $('labels').style.opacity = '.38';
     $('badges').style.opacity = '.22';
-    for (const it of items) {
-      const active = p.sessionItems.has(it);
-      it.el.style.opacity = active ? '1' : '.12';
-      if (it.a && active) it.path.style.strokeOpacity = '.84';
-    }
+    emphasize(p.sessionItems);
   }
   function startAnimation(progress = 0, paused = false) {
     pausePhysics();
@@ -2359,7 +2406,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     }
     buildClouds(p);
     if (single) {
-      p.sessionItems = new Set(clips.flatMap((w) => w.track.flatMap((t) => [t.node, t.link])));
+      p.sessionItems = new Set(clips.flatMap((w) => w.track.flatMap(({ node, link }) => link ? [node, link] : [node])));
       highlightSession(p);
     }
     $('player').hidden = false;

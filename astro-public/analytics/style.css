@@ -316,7 +316,15 @@ select {
 #map .fold {
   cursor: pointer;
   outline: none;
+}
+#map .fold {
   transition: opacity 0.15s;
+}
+#map.has-highlight :is(.node, .edge):not(.is-highlighted) {
+  opacity: 0.13;
+}
+#map .edge.is-highlighted .wire {
+  stroke-opacity: 0.96;
 }
 #map .node:focus-visible .body,
 #map .node:hover .body,
@@ -373,12 +381,15 @@ select {
 }
 #tip {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 10;
   background: #202534f7;
   padding: 10px 13px;
   border: 1px solid #444d65;
   box-shadow: 0 8px 30px #070814aa;
   white-space: pre-line;
+  width: max-content;
   max-width: 300px;
   border-radius: 8px;
   font-size: 13px;

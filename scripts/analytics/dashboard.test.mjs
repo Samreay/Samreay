@@ -152,6 +152,74 @@ test('outbound orbits follow their icons through zoom, pan and resize', async (t
   assert.deepEqual(errors, []);
 });
 
+test('traffic map draws frequent review routes and keeps hidden transitions inspectable', async (t) => {
+  const home = { ms: 0, event: 'page_view', path: '/' };
+  const review = (book, ms) => ({ ms, event: 'page_view', path: '/reviews/' + book + '/' });
+  const click = (book, platform, ms) => ({ ms, event: 'review_outbound_click', book, platform });
+  const { page, errors } = await openDashboard(t, '?quality=all&range=all', () => [], (month) => [
+    [review('gifted', 0), review('cradle', 1), click('cradle', 'audible', 2)],
+    ...(month === '2026-12'
+      ? [
+          [review('cradle', 0), review('shadow_slave', 1), click('shadow_slave', 'Patreon', 2)],
+          ...Array.from({ length: 500 }, () => [home]),
+        ]
+      : []),
+  ]);
+  const wire = (name) => page.locator(`#map .edge[aria-label^="${name}"]`);
+  const find = page.getByLabel('Find a node');
+  assert.equal(await wire('Gifted → Cradle, 2').count(), 1);
+  assert.equal(await wire('Cradle → Shadow Slave').count(), 0);
+  assert.equal(await wire('Gifted → Amazon').count(), 0);
+  assert.equal(await wire('Cradle → Audible').count(), 0);
+  assert.equal(await find.locator('option[value="oPatreon"]').count(), 0);
+  assert.deepEqual(await page.locator('#metrics .stat b').nth(3).textContent(), '9');
+  assert.equal(await page.locator('#hits').textContent(), '8 outbound clicks');
+  await find.selectOption('b/reviews/cradle');
+  const rare = page.locator('#info .connection').filter({ hasText: 'Shadow Slave' });
+  await rare.click();
+  assert.equal(await page.locator('#info h2').textContent(), 'Cradle → Shadow Slave');
+  await find.selectOption('oAmazon');
+  await page.locator('#info .connection').filter({ hasText: 'Gifted' }).click();
+  assert.equal(await page.locator('#info h2').textContent(), 'Gifted → Amazon');
+
+  await page.locator('#session').selectOption('2');
+  await page.locator('#animate').click();
+  await page.locator('#animate').click();
+  const scrub = (value) => page.locator('#progress').evaluate((range, position) => {
+    range.value = position;
+    range.dispatchEvent(new Event('input'));
+  }, value);
+  await scrub(760);
+  assert.match(await page.locator('#playing').textContent(), /Cradle → Audible/);
+  assert.equal(await page.locator('#hits').textContent(), '0 outbound clicks');
+  assert.equal(await page.locator('#fireflies').evaluate((canvas) => {
+    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    return pixels.some((value) => value > 0);
+  }), true);
+  await scrub(1000);
+  assert.equal(await page.locator('#hits').textContent(), '1 outbound click');
+
+  await page.locator('#stop').click();
+  const platform = (name) => page.locator(`#map .node[data-kind="out"][aria-label^="${name},"] .body`);
+  const amazon = await platform('Amazon').boundingBox();
+  const audible = await platform('Audible').boundingBox();
+  const board = await page.locator('#map').boundingBox();
+  await page.mouse.move(amazon.x + amazon.width / 2, amazon.y + amazon.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(board.x + board.width * 0.6, audible.y + audible.height / 2);
+  await page.mouse.up();
+  await page.locator('#physics').click();
+  await page.locator('#pull').fill('0');
+  await page.waitForFunction(() => !document.querySelector('#map').classList.contains('relaxing'));
+  const settledAmazon = await platform('Amazon').boundingBox();
+  const settledAudible = await platform('Audible').boundingBox();
+  for (const outlet of [settledAmazon, settledAudible]) {
+    assert.ok(outlet.x + outlet.width / 2 >= board.x + board.width * 0.8);
+  }
+  assert.ok(Math.abs(settledAmazon.y - settledAudible.y) > 100);
+  assert.deepEqual(errors, []);
+});
+
 test('the shared reporting period updates the dashboard and deduplicates browsers across months', async (t) => {
   const { page, errors, damageExport } = await openDashboard(t, '?quality=all');
   assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/);
