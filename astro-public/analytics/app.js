@@ -1987,7 +1987,6 @@ function mount({ names, questions, books, rules, layout: embedded }) {
     n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
     return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
   }
-  const fireColors = ['#ffda83', '#88f2e1', '#c0aaff', '#93dbff', '#ffb88c', '#a6ffbc'];
   function flightPlan({ track }, single, seed, factor) {
     const landings = new Map();
     function landing(node) {
@@ -2388,7 +2387,6 @@ function mount({ names, questions, books, rules, layout: embedded }) {
         cursor = time + span;
         p.duration = Math.max(p.duration, cursor);
         const plan = flightPlan(t, single && factor === 1, seed, factor);
-        const hue = single && factor === 1 ? 1 : Math.floor(variation(seed, 'hue') * fireColors.length);
         p.tracks.push({
           s: t.s,
           track: t.track,
@@ -2400,7 +2398,7 @@ function mount({ names, questions, books, rules, layout: embedded }) {
           span,
           duration,
           plan,
-          tile: sprite(fireColors[hue]),
+          tile: sprite(color(t.track[0].node)),
         });
       }
     }

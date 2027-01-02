@@ -152,6 +152,45 @@ test('outbound orbits follow their icons through zoom, pan and resize', async (t
   assert.deepEqual(errors, []);
 });
 
+test('replay particles start in their entry node colour and blend into their outbound platform', async (t) => {
+  const path = '/reviews/gifted/';
+  const journey = [
+    { ms: 0, event: 'page_view', path: '/reviews/flowchart/' },
+    { ms: 1, event: 'page_view', path },
+    { ms: 2, event: 'review_outbound_click', path, book: 'gifted', platform: 'amazon' },
+  ];
+  const { page, errors } = await openDashboard(t, '?range=all', () => [], (month) =>
+    month === '2026-12' ? [journey] : []
+  );
+  await page.selectOption('#session', '2');
+  await page.click('#animate');
+  await page.click('#animate');
+
+  const coloursAt = (position) =>
+    page.locator('#progress').evaluate((range, value) => {
+      range.value = value;
+      range.dispatchEvent(new Event('input'));
+      const canvas = document.querySelector('#fireflies');
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let purple = false;
+      let orange = false;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] < 20) continue;
+        const [red, green, blue] = pixels.subarray(i, i + 3);
+        purple ||= blue - red > 20 && red - green > 12;
+        orange ||= red - blue > 35;
+      }
+      return { purple, orange };
+    }, position);
+
+  assert.deepEqual(await coloursAt(120), { purple: true, orange: false });
+  assert.equal((await coloursAt(885)).orange, true);
+  assert.equal(await page.locator('#hits').textContent(), '0 outbound clicks');
+  await page.selectOption('#multiplier', '10');
+  assert.deepEqual(await coloursAt(120), { purple: true, orange: false });
+  assert.deepEqual(errors, []);
+});
+
 test('traffic map draws frequent review routes and keeps hidden transitions inspectable', async (t) => {
   const home = { ms: 0, event: 'page_view', path: '/' };
   const review = (book, ms) => ({ ms, event: 'page_view', path: '/reviews/' + book + '/' });
