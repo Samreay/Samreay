@@ -9,7 +9,6 @@ weight: 11
 name: "Gifted"
 links:
     royal_road: https://www.royalroad.com/fiction/181303/gifted
-    patreon: https://www.patreon.com/Ellake
 aliases: [/reviews/gifted]
 tags: [in-progress, litrpg, isekai, slice-of-life]
 search_terms: "First Steps Learning to Leap"
