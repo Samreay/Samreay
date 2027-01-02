@@ -49,10 +49,9 @@ try {
   await owner.locator('.quiz-result__title').waitFor();
   await assertOwnerOptOut();
 
-  await owner.evaluate(() => {
-    localStorage.removeItem('reviews-copy-buttons');
-    localStorage.setItem('sam', '1');
-  });
+  await owner.evaluate(() => localStorage.removeItem('reviews-copy-buttons'));
+  await owner.goto('/analytics/');
+  await owner.waitForFunction(() => localStorage.getItem('sam') === '1');
   await owner.goto('/reviews/book_of_the_dead/');
   await owner.evaluate(() => document.addEventListener('click', (event) => event.preventDefault()));
   await owner.locator('[data-link-position="summary"]').getByText('Amazon').click();

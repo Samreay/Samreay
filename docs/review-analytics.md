@@ -97,7 +97,7 @@ For an overall click-through rate, count distinct directory visitors who clicked
 
 ## Public traffic dashboard
 
-The unlisted report lives at [cosmiccoding.com.au/analytics/](https://cosmiccoding.com.au/analytics/). Astro copies `astro-public/analytics/` to the static site. The report has its own HTML, omits the analytics tag and requests `noindex`. Anyone can download the session journeys and earlier versions from Git. Keep the original local report, Google credentials and raw GA exports outside the repository.
+The unlisted report lives at [cosmiccoding.com.au/analytics/](https://cosmiccoding.com.au/analytics/). Astro copies `astro-public/analytics/` to the static site. The report has its own HTML, omits the analytics tag and requests `noindex`. Opening the dashboard sets `sam=1` in local storage to opt that browser out of site analytics. Anyone can download the session journeys and earlier versions from Git. Keep the original local report, Google credentials and raw GA exports outside the repository.
 
 The date range and traffic filter apply to every tab. **Likely human** and **Last 30 days** are the defaults. Both **Last 7 days** and **Last 30 days** include the latest exported session date and stop at the start of available data. **All time** loads every month. **Custom range** includes both dates, so choosing the same date twice shows a single day. The report URL retains the selection. A session belongs to the date of its first observed event. Browser numbers deduplicate visits within the same export, including across months. They can change after a refresh. Saved map positions stay in the current browser.
 

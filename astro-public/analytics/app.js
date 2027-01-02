@@ -3,6 +3,12 @@ import { showDiscovery, suspicious } from './discovery.js';
 import { attachFlowchartChoices } from './flowchart.js';
 import { attachCTR } from './reviews.js';
 
+try {
+  localStorage.setItem('sam', '1');
+} catch {
+  // The report can still load when browser storage is unavailable.
+}
+
 async function fetchJSON(path, digest) {
   const response = await fetch(path, { cache: 'no-cache' });
   if (!response.ok) throw new Error('Could not fetch ' + path);
